@@ -1,5 +1,6 @@
 from flask import Flask, render_template, request, session, jsonify
 from delta import timedelta
+from project import *
 app = Flask(__name__)
 
 app.secret_key = "HIyABENJALInG"
@@ -10,7 +11,7 @@ def index():
   return render_template("index.html")
 
 @app.route("/signup", methods=["POST","GET"])
-def signup():
+def signup(request):
   if request.method == "POST":
         username = request.form.get("username")
         password = request.form.get("password")
@@ -23,7 +24,7 @@ def signup():
     return None
 
 @app.route("/login", methods=["GET", "POST"])
-def login():
+def login(request):
   if request.method == "POST":
     username = request.form.get("username")
     password = request.form.get("password")
@@ -34,3 +35,17 @@ def login():
       return render_template
     else:
       return jsonify({"correct": False})
+
+@app.route("/createProject")
+def createProject(request):
+  if request.method ==  "POST":
+    projectName = request.form.get("name")
+    projectType = request.form.get("type")
+    projectCategory = request.form.get("type")
+    username = session["username"]
+    session["projectName"] = projectName
+    session["projectType"] = projectType
+    session["projectCategory"] = projectCategory
+    instantiateProject(projectName, projectType, projectCategory)
+    return render_template("codepspace.html", projectName=projectName,projectType=projectType)
+    
