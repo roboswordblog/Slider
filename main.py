@@ -1,4 +1,4 @@
-from flask import Flask, render_template, request, session
+from flask import Flask, render_template, request, session, jsonify
 from delta import timedelta
 app = Flask(__name__)
 
@@ -18,11 +18,19 @@ def signup():
         addUsers(username, password, colorTheme)
         session["username"] = username
         session["colorTheme"] = colorTheme
-        return render_template("home.html", username=username)
+        return render_template("home.html", username=username, colorTheme = colorTheme)
     
     return None
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
   if request.method == "POST":
-    username = 
+    username = request.form.get("username")
+    password = request.form.get("password")
+    correct,colorTheme = check(username, password)
+    if correct:
+      session["username"] = username
+      session["colorTheme"] = colorTheme
+      return render_template
+    else:
+      return jsonify({"correct": False})
