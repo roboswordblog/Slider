@@ -1,4 +1,4 @@
-from flask import Flask, render_template, request, session, jsonify
+from flask import Flask, render_template, request, session, jsonify, Response, stream_with_context
 from delta import timedelta
 from project import *
 app = Flask(__name__)
@@ -36,7 +36,7 @@ def login(request):
     else:
       return jsonify({"correct": False})
 
-@app.route("/createProject")
+@app.route("/createProject", methods=["POST"])
 def createProject(request):
   if request.method ==  "POST":
     projectName = request.form.get("name")
@@ -49,8 +49,51 @@ def createProject(request):
     instantiateProject(projectName, projectType, projectCategory)
     return render_template("codespace.html", projectName=projectName,projectType=projectType)
 
-@app.route("/createFile")
+@app.route("/createFile", methods=["POST"])
 def createFile(request):
-  if request.method == "POST":
+    fileName = request.form.get("fileName")
+    addFile(fileName)
+    return {}
+
+@app.route("/save", methods=["POST"])
+def save(request):
+  fileName = request.form.get("fileName")
+  fileContext = request.form.get("fileContext")
+  saveFile(fileName, fileContext)
+
+@app.route("/saveAll", methods=["POST"]
+def saveAll(request):
+  files = request.form.get("fileNames")
+  fileContext = request.form.get("fileContexts")
+  for e, i in enumerate(files):
+    saveFile(i, fileContext[e])
+  return {}
+
+@app.route("/run", methods=["POST"])
+def run():
+    files = request.form.getlist("fileNames")
+    file_contexts = request.form.getlist("fileContexts")
+    
+    for filename, content in zip(files, file_contexts):
+        saveFile(filename, content)
+
+    def generate_output():
+        cmd = ["docker", "run", "--rm", "-v", "/path/to/code:/app", "python:3.11", "python", "-u", "/app/main.py"]
+        
+        process = subprocess.Popen(
+            cmd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT
+            text=True,
+            bufsize=1 
+        )
+
+        for line in iter(process.stdout.readline, ""):
+            yield line
+
+        process.stdout.close()
+        process.wait()
+    return Response(stream_with_context(generate_output()), mimetype="text/plain")
+
     
     
