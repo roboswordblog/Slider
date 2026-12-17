@@ -47,5 +47,10 @@ def createProject(request):
     session["projectType"] = projectType
     session["projectCategory"] = projectCategory
     instantiateProject(projectName, projectType, projectCategory)
-    return render_template("codepspace.html", projectName=projectName,projectType=projectType)
+    return render_template("codespace.html", projectName=projectName,projectType=projectType)
+
+@app.route("/createFile")
+def createFile(request):
+  if request.method == "POST":
+    
     
