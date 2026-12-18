@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <head>
   <title>Slider</title>
-  <style source="></style>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/home.css') }}"></link>
 </head>
 <body>
   <div class="sidebar">
@@ -17,5 +17,6 @@
   </div>
   <div id="home">
   </div>
-  <script source="home.js"></script>
+  <script source="{{ url_for('static', filename='javascript/home.js') }}"></script>
+
 </body>
