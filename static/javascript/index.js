@@ -24,3 +24,5 @@ function signupPage(){
 function indexPage(){
   
 }
+
+window.addEventListener("DOMContentLoaded", indexPage);
