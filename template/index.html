@@ -2,6 +2,7 @@
 <html>
   <head>
        <title>Slider</title> 
+      <link rel="stylesheet" href="{{ url_for('static', filename='css/index.css') }}"></link>
   </head>
   <body>
     <div class="topNavBar">
@@ -12,6 +13,6 @@
     <div id="bodySpace">
                                 
     </div>
-    <script source="index.js"></script>
+    <script source="{{ url_for('static', filename='javascript/script.js') }}"></script>
   </body>
 </html>
