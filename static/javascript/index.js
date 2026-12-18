@@ -1,5 +1,10 @@
 const loginHtml = "
-  
+  <div class="card"> 
+    <p>Username</p>
+    <input id="username">
+    <p>
+  i
+  </div>
   
 ";
 
@@ -23,9 +28,11 @@ bodyElement = document.getElementById("bodySpace");
 function loginPage(){
   bodyElement.innerHTML = loginHtml
 }
+
 function signupPage(){
   bodyElement.innerHTML = signupHtml
 }
+
 function indexPage(){
   bodyElement.innerHTML = indexHtml
 }
