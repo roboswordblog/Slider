@@ -1,1 +1,500 @@
+```css
+/* =========================
+   GLOBAL
+========================= */
 
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+:root {
+    --background: #08090d;
+    --surface: #11131b;
+    --surface-hover: #191c28;
+    --primary: #7865ff;
+    --primary-hover: #9587ff;
+    --text: #f1f1f7;
+    --muted: #9295a5;
+    --border: rgba(255, 255, 255, 0.08);
+}
+
+html {
+    scroll-behavior: smooth;
+}
+
+body {
+    min-height: 100vh;
+    background:
+        radial-gradient(ellipse at 50% -20%, rgba(103, 76, 255, 0.19), transparent 55%),
+        var(--background);
+    color: var(--text);
+    font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    overflow-x: hidden;
+}
+
+/* =========================
+   NAVIGATION BAR
+========================= */
+
+.topNavBar {
+    height: 76px;
+    width: 100%;
+    padding: 0 7%;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 14px;
+
+    background: rgba(8, 9, 13, 0.78);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+
+    border-bottom: 1px solid var(--border);
+
+    position: sticky;
+    top: 0;
+    z-index: 100;
+
+    animation: navEnter 0.7s ease both;
+}
+
+.heading {
+    margin-right: auto;
+    font-size: 27px;
+    font-weight: 800;
+    letter-spacing: -1.5px;
+
+    background: linear-gradient(120deg, #ffffff, #9587ff);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+
+.button {
+    padding: 10px 22px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--text);
+
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+
+    transition:
+        background 0.25s ease,
+        transform 0.25s ease,
+        border-color 0.25s ease;
+}
+
+.button:hover {
+    background: var(--surface-hover);
+    border-color: rgba(149, 135, 255, 0.5);
+    transform: translateY(-2px);
+}
+
+/* =========================
+   PAGE TRANSITIONS
+========================= */
+
+#bodySpace {
+    min-height: calc(100vh - 76px);
+}
+
+#bodySpace > * {
+    animation: pageEnter 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes pageEnter {
+    from {
+        opacity: 0;
+        transform: translateY(18px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes navEnter {
+    from {
+        opacity: 0;
+        transform: translateY(-15px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* =========================
+   LANDING PAGE
+========================= */
+
+.landingPage {
+    width: 100%;
+}
+
+.hero {
+    min-height: 530px;
+    padding: 110px 20px 90px;
+
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+
+    position: relative;
+}
+
+.hero h1 {
+    font-size: clamp(65px, 10vw, 110px);
+    font-weight: 900;
+    letter-spacing: -7px;
+    line-height: 1.1;
+
+    background: linear-gradient(135deg, #ffffff 20%, #a69aff 65%, #7865ff);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+
+    animation: titleEnter 0.9s ease both;
+}
+
+.hero h2 {
+    margin-top: 18px;
+    font-size: clamp(20px, 3vw, 31px);
+    font-weight: 600;
+    letter-spacing: -1px;
+
+    animation: titleEnter 1s ease both;
+}
+
+.hero p {
+    max-width: 550px;
+    margin-top: 20px;
+    color: var(--muted);
+    font-size: 17px;
+    line-height: 1.7;
+}
+
+.hero button,
+.cta button {
+    margin: 35px 6px 0;
+    padding: 14px 30px;
+
+    border: none;
+    border-radius: 10px;
+
+    background: var(--primary);
+    color: white;
+
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+
+    transition:
+        transform 0.25s ease,
+        background 0.25s ease,
+        box-shadow 0.25s ease;
+}
+
+.hero button:hover,
+.cta button:hover {
+    background: var(--primary-hover);
+    transform: translateY(-4px);
+    box-shadow: 0 10px 35px rgba(120, 101, 255, 0.3);
+}
+
+@keyframes titleEnter {
+    from {
+        opacity: 0;
+        transform: translateY(25px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* =========================
+   FEATURES
+========================= */
+
+.features {
+    max-width: 1150px;
+    margin: 0 auto;
+    padding: 45px 25px 100px;
+
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 22px;
+}
+
+.featureCard {
+    padding: 35px;
+    min-height: 190px;
+
+    background: linear-gradient(
+        145deg,
+        rgba(25, 27, 41, 0.95),
+        rgba(15, 16, 24, 0.95)
+    );
+
+    border: 1px solid var(--border);
+    border-radius: 16px;
+
+    transition:
+        transform 0.3s ease,
+        border-color 0.3s ease,
+        background 0.3s ease;
+}
+
+.featureCard:hover {
+    transform: translateY(-7px);
+    border-color: rgba(120, 101, 255, 0.55);
+    background: var(--surface-hover);
+}
+
+.featureCard h2 {
+    font-size: 22px;
+    margin-bottom: 15px;
+    letter-spacing: -0.5px;
+}
+
+.featureCard p {
+    color: var(--muted);
+    line-height: 1.8;
+    font-size: 15px;
+}
+
+/* =========================
+   CALL TO ACTION
+========================= */
+
+.cta {
+    padding: 85px 20px;
+    text-align: center;
+
+    background: linear-gradient(
+        180deg,
+        transparent,
+        rgba(120, 101, 255, 0.08)
+    );
+
+    border-top: 1px solid var(--border);
+}
+
+.cta h2 {
+    font-size: clamp(25px, 4vw, 38px);
+    letter-spacing: -1px;
+}
+
+/* =========================
+   LOGIN / SIGNUP
+========================= */
+
+.centerCard {
+    width: min(440px, calc(100% - 36px));
+    margin: 85px auto;
+    padding: 40px;
+
+    background: rgba(17, 19, 27, 0.92);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+
+    box-shadow: 0 25px 80px rgba(0, 0, 0, 0.35);
+
+    animation: cardEnter 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes cardEnter {
+    from {
+        opacity: 0;
+        transform: translateY(30px) scale(0.97);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+.centerCard h2 {
+    font-size: 29px;
+    letter-spacing: -1px;
+    margin-bottom: 10px;
+}
+
+.centerCard > p {
+    color: var(--muted);
+    margin-bottom: 27px;
+    font-size: 14px;
+}
+
+.inputGroup {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    margin-bottom: 22px;
+}
+
+.inputGroup label {
+    font-size: 14px;
+    font-weight: 600;
+    color: #d8d8e5;
+}
+
+.inputGroup input,
+.inputGroup select {
+    width: 100%;
+    padding: 14px;
+
+    background: #0b0d14;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+
+    color: var(--text);
+    font-size: 14px;
+    outline: none;
+
+    transition:
+        border-color 0.25s ease,
+        box-shadow 0.25s ease,
+        background 0.25s ease;
+}
+
+.inputGroup input:focus,
+.inputGroup select:focus {
+    border-color: var(--primary);
+    background: #10121c;
+    box-shadow: 0 0 0 3px rgba(120, 101, 255, 0.13);
+}
+
+.inputGroup input::placeholder {
+    color: #626577;
+}
+
+/* Form buttons */
+
+.centerCard form button,
+.centerCard > button {
+    width: 100%;
+    padding: 13px;
+    margin-bottom: 12px;
+
+    background: var(--primary);
+    color: white;
+
+    border: none;
+    border-radius: 9px;
+
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+
+    transition:
+        transform 0.2s ease,
+        background 0.2s ease,
+        box-shadow 0.2s ease;
+}
+
+.centerCard form button:hover,
+.centerCard > button:hover {
+    background: var(--primary-hover);
+    transform: translateY(-2px);
+    box-shadow: 0 5px 20px rgba(120, 101, 255, 0.2);
+}
+
+.centerCard button:active {
+    transform: scale(0.98);
+}
+
+/* Divider */
+
+.divider {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+    margin: 22px 0;
+
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.divider::before,
+.divider::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+}
+
+/* Login / Signup links */
+
+.centerCard a {
+    color: #a69aff;
+    text-decoration: none;
+    font-weight: 600;
+    transition: color 0.2s ease;
+}
+
+.centerCard a:hover {
+    color: white;
+}
+
+/* =========================
+   RESPONSIVE
+========================= */
+
+@media (max-width: 650px) {
+    .topNavBar {
+        padding: 0 20px;
+        height: 65px;
+    }
+
+    .heading {
+        font-size: 23px;
+    }
+
+    .features {
+        grid-template-columns: 1fr;
+        padding: 25px 18px 65px;
+    }
+
+    .hero {
+        padding: 85px 18px;
+        min-height: 440px;
+    }
+
+    .hero h1 {
+        letter-spacing: -4px;
+    }
+
+    .centerCard {
+        margin: 55px auto;
+        padding: 28px;
+    }
+}
+
+/* =========================
+   REDUCED MOTION
+========================= */
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}
+```
