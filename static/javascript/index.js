@@ -1,15 +1,29 @@
 const loginHtml = "
-  <div class="card"> 
-    <p>Username</p>
+  <div class="centerCard"> 
+    <p class="loginLabel">Username</p>
     <input id="username">
-    <p>
-  i
+    <p class="loginLabel">Password</p>
+    <input  id="password"></input>
   </div>
   
 ";
 
 const signupHtml = "
+  <div class="centerCard"> 
+    <p>Signup</p>
+    <p class="signupLabel">Username</p>
+    <input id="usernameSignup">
+    <p class="signupLabel">Password</p>
+    <input id="passwordSignup"></input>
   
+  <label for="cars">Choose a car:</label>
+  <select name="cars" id="cars">
+    <option value="volvo">Volvo</option>
+    <option value="saab">Saab</option>
+    <option value="mercedes">Mercedes</option>
+    <option value="audi">Audi</option>
+  </select>
+  </div>
   
 ";
 
