@@ -63,6 +63,8 @@ def home():
         username=session["username"],
         colorTheme=session["colorTheme"]
     )
+
+
 @app.route("/createProject", methods=["POST"])
 def createProject():
     if request.method == "POST":
@@ -130,5 +132,6 @@ def run():
         process.wait()
 
     return Response(stream_with_context(generate_output()), mimetype="text/plain")
+
 
 app.run(host="0.0.0.0", port=8080, debug=True)
