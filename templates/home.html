@@ -4,9 +4,8 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/home.css') }}"></link>
 </head>
 <body>
-  <div class="sidebar">
+  <div class="topsidebar">
     <p class="title">Slider</p>
-    <button>+</button>
     <button>Account</button>
   </div>
   <div class="leftSideBar">
@@ -15,6 +14,7 @@
     <button onclick="eventsTab()">Events</button>
     <button onclick="friendsTab()">Friends</button>
   </div>
+
   <div id="home">
   </div>
   <script src="{{ url_for('static', filename='javascript/home.js') }}"></script>

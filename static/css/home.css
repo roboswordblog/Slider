@@ -1,4 +1,4 @@
-*{
+* {
     margin: 0;
     padding: 0;
     box-sizing: border-box;
@@ -6,103 +6,139 @@
 
 body {
     min-height: 100vh;
-    background:
-        radial-gradient(ellipse at 50% -20%, rgba(255,255,255,0.12), transparent 55%),
-        linear-gradient(145deg, #080808, #151515 50%, #050505);
+    background: #0b0b0e;
     color: #f5f5f5;
     font-family: Arial, Helvetica, sans-serif;
-    overflow-x: hidden;
+    overflow: hidden;
 }
 
-/* Navigation Bar */
+/* MAIN SIDEBAR */
 
-.topNavBar {
-    width: 100%;
-    min-height: 76px;
-    padding: 14px 5%;
+.topsidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 240px;
+    height: 75px;
+    background: #151519;
+    border-right: 1px solid #29292f;
+    border-bottom: 1px solid #29292f;
     display: flex;
     align-items: center;
-    gap: 14px;
-    background: rgba(12, 12, 12, 0.88);
-    border-bottom: 1px solid rgba(255,255,255,0.12);
-    backdrop-filter: blur(16px);
-    position: sticky;
-    top: 0;
-    z-index: 100;
+    padding: 0 20px;
+    gap: 12px;
+    z-index: 10;
 }
 
-.heading {
-    margin-right: auto;
-    font-size: 29px;
-    font-weight: 800;
+.title {
+    font-size: 27px;
+    font-weight: 900;
     letter-spacing: -1.5px;
-    color: #fff;
+    margin-right: auto;
+    color: white;
 }
 
-.button {
-    padding: 11px 23px;
-    border: 1px solid rgba(255,255,255,0.3);
+.topsidebar button {
+    width: 38px;
+    height: 38px;
+    border: 1px solid #38383f;
     border-radius: 9px;
-    background: #f1f1f1;
-    color: #111;
-    font-size: 14px;
-    font-weight: 700;
+    background: #222228;
+    color: white;
+    font-size: 17px;
+    font-weight: bold;
     cursor: pointer;
-    transition:
-        background 0.2s ease,
-        color 0.2s ease,
-        transform 0.2s ease,
-        box-shadow 0.2s ease;
+    transition: 0.2s ease;
 }
 
-.button:hover {
-    background: #fff;
+.topsidebar button:hover {
+    background: #393943;
+    border-color: #777783;
     transform: translateY(-2px);
-    box-shadow: 0 5px 20px rgba(255,255,255,0.12);
 }
 
-.button:active {
-    transform: translateY(0);
+.topsidebar button:last-child {
+    width: auto;
+    padding: 0 12px;
+    font-size: 13px;
 }
 
-/* Main JavaScript Content Area */
+/* LEFT NAVIGATION */
 
-#bodySpace {
+.leftSideBar {
+    position: fixed;
+    top: 75px;
+    left: 0;
+    width: 240px;
+    height: calc(100vh - 75px);
+    background: #151519;
+    border-right: 1px solid #29292f;
+    padding: 25px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+
+.leftSideBar button {
     width: 100%;
-    min-height: calc(100vh - 76px);
-    padding: 35px 5%;
-    animation: pageFade 0.4s ease;
+    padding: 15px 17px;
+    text-align: left;
+    background: transparent;
+    color: #a5a5b0;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.2s ease;
 }
 
-@keyframes pageFade {
-    from {
-        opacity: 0;
-        transform: translateY(8px);
-    }
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
+.leftSideBar button:hover {
+    background: #25252d;
+    color: white;
+    border-color: #363640;
+    transform: translateX(3px);
 }
 
-/* Responsive Navbar */
+.leftSideBar button:active {
+    background: #30303a;
+}
 
-@media (max-width: 600px) {
-    .topNavBar {
-        padding: 12px 4%;
-        gap: 8px;
+/* MAIN HOME CONTENT */
+
+#home {
+    position: absolute;
+    top: 0;
+    left: 240px;
+    width: calc(100% - 240px);
+    height: 100vh;
+    padding: 40px;
+    overflow-y: auto;
+    background:
+        radial-gradient(ellipse at top left, rgba(100, 100, 140, 0.09), transparent 50%),
+        #0b0b0e;
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 650px) {
+    .topsidebar,
+    .leftSideBar {
+        width: 180px;
     }
 
-    .heading {
-        font-size: 24px;
+    #home {
+        left: 180px;
+        width: calc(100% - 180px);
+        padding: 20px;
     }
 
-    .button {
-        padding: 10px 14px;
-        font-size: 12px;
+    .topsidebar {
+        padding: 0 12px;
+        gap: 6px;
     }
 
-    #bodySpace {
-        padding: 25px 4%;
+    .title {
+        font-size: 22px;
     }
 }
