@@ -161,5 +161,5 @@ window.addEventListener("DOMContentLoaded", indexPage);
 function signup(){
   var signupUsername = document.getElementById("usernameSignup");
   var signupPassword = document.getElementById("passwordSignup")
-
+  sendAndGetData()
 }
