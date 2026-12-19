@@ -20,3 +20,7 @@ function communityHTML(){
 function eventsHTML(){
     bodyElement.innerHTML = eventsHTML
 }
+
+function friendsHTML(){
+    bodyElement.innerHTML = friendsHTML
+}
