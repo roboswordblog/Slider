@@ -1,5 +1,7 @@
 var projectsHTML = ``
 
+var agentsHTML = ``
+
 var communityHTML = ``
 
 var eventsHTML = ``
@@ -11,6 +13,10 @@ const bodyElement = document.getElementById("home")
 
 function projectsHTML(){
     bodyElement.innerHTML = projectsHTML
+}
+
+function agentsHTML(){
+    bodyElement.innerHTML = agentsHTML
 }
 
 function communityHTML(){
