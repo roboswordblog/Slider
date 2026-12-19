@@ -41,16 +41,17 @@ const projectsHTML = `
             <p>Select the environment you want to build in.</p>
 
             <div class="templateOptions">
-                <button class="templateButton" onclick="selectTemplate('Python')">
+                <button class="templateButton" onclick="selectTemplate('Python')" id="pythonTemplate">
                     <h3>Python</h3>
                     <p>Start a Python project.</p>
                 </button>
 
-                <button class="templateButton" onclick="selectTemplate('Java')">
+                <button class="templateButton" onclick="selectTemplate('Java')" id="javaTemplate">
                     <h3>Java</h3>
                     <p>Start a Java project.</p>
                 </button>
             </div>
+
         </div>
 
         <div class="setupBottom">
