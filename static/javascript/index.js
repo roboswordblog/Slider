@@ -1,95 +1,63 @@
 const loginHtml = `
-  <div class="centerCard">
-    <h2>Welcome Back</h2>
-    <p>Log in to your Slider account.</p>
+    <div class="centerCard">
+        <h2>Welcome Back</h2>
+        <p>Log in to your Slider account.</p>
 
-    <form id="loginForm">
-      <div class="inputGroup">
-        <label for="username">Username</label>
-        <input
-          type="text"
-          id="username"
-          name="username"
-          placeholder="Enter your username"
-          required
-        >
-      </div>
+        <div class="inputGroup">
+            <label for="username">Username</label>
+            <input type="text" id="username" placeholder="Enter username">
+        </div>
 
-      <div class="inputGroup">
-        <label for="password">Password</label>
-        <input
-          type="password"
-          id="password"
-          name="password"
-          placeholder="Enter your password"
-          required
-        >
-      </div>
+        <div class="inputGroup">
+            <label for="password">Password</label>
+            <input type="password" id="password" placeholder="Enter password">
+        </div>
 
-      <button type="submit">Log In</button>
-    </form>
+        <button type="button" onclick="login()">Log In</button>
 
-    <div class="divider">
-      <span>OR</span>
+        <div class="divider"><span>OR</span></div>
+
+        <button type="button">Continue with Google</button>
+        <button type="button">Continue with GitHub</button>
+
+        <p>Don't have an account? <a href="#" onclick="signupPage()">Sign up</a></p>
     </div>
-
-    <button type="button">Continue with Google</button>
-    <button type="button">Continue with GitHub</button>
-
-    <p>Don't have an account? <a href="#" onclick="signupPage()">Sign up</a></p>
-  </div>
 `;
 
-const signupHtml =  `
-  <div class="centerCard">
-    <h2>Create Your Account</h2>
-    <p>Join the Slider community.</p>
+const signupHtml = `
+    <div class="centerCard">
+        <h2>Create Your Account</h2>
+        <p>Join the Slider community.</p>
 
-    <form id="signupForm">
-      <div class="inputGroup">
-        <label for="usernameSignup">Username</label>
-        <input
-          type="text"
-          id="usernameSignup"
-          name="username"
-          placeholder="Choose a username"
-          required
-        >
-      </div>
+        <div class="inputGroup">
+            <label for="usernameSignup">Username</label>
+            <input type="text" id="usernameSignup" placeholder="Choose username">
+        </div>
 
-      <div class="inputGroup">
-        <label for="passwordSignup">Password</label>
-        <input
-          type="password"
-          id="passwordSignup"
-          name="password"
-          placeholder="Create a password"
-          required
-        >
-      </div>
+        <div class="inputGroup">
+            <label for="passwordSignup">Password</label>
+            <input type="password" id="passwordSignup" placeholder="Create password">
+        </div>
 
-      <div class="inputGroup">
-        <label for="color">Choose a theme</label>
-        <select name="colorTheme" id="color">
-          <option value="Black">Black</option>
-          <option value="White">White</option>
-          <option value="Grey">Grey</option>
-          <option value="Red">Red</option>
-        </select>
-      </div>
+        <div class="inputGroup">
+            <label for="color">Choose a theme</label>
+            <select id="color">
+                <option value="Black">Black</option>
+                <option value="White">White</option>
+                <option value="Grey">Grey</option>
+                <option value="Red">Red</option>
+            </select>
+        </div>
 
-      <button type="submit">Create Account</button>
-    </form>
+        <button type="button" onclick="signup()">Create Account</button>
 
-    <div class="divider">
-      <span>OR</span>
+        <div class="divider"><span>OR</span></div>
+
+        <button type="button">Continue with Google</button>
+        <button type="button">Continue with GitHub</button>
+
+        <p>Already have an account? <a href="#" onclick="loginPage()">Log in</a></p>
     </div>
-
-    <button type="button">Continue with Google</button>
-    <button type="button">Continue with GitHub</button>
-
-    <p>Already have an account? <a href="#" onclick="loginPage()">Log in</a></p>
-  </div>
 `;
 
 const indexHtml = `
@@ -148,8 +116,33 @@ const indexHtml = `
 
   </main>
 `;
-  
+
 bodyElement = document.getElementById("bodySpace");
+
+async function sendAndGetData(url, payload) {
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json'
+      },
+      body: JSON.stringify(payload)
+    });
+
+    if (!response.ok) {
+      throw new Error(`HTTP error! Status: ${response.status}`);
+    }
+
+    const data = await response.json();
+    console.log('Received from server:', data);
+    return data;
+
+  } catch (error) {
+    console.error('Request failed:', error);
+  }
+}
+
 
 function loginPage(){
   bodyElement.innerHTML = loginHtml
@@ -164,3 +157,7 @@ function indexPage(){
 }
 
 window.addEventListener("DOMContentLoaded", indexPage);
+
+function signup(){
+    // var signupUsername =
+}

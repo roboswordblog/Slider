@@ -2,6 +2,7 @@ from flask import Flask, render_template, request, session, jsonify, Response, s
 from datetime import timedelta
 from project import *
 import subprocess
+from datahandle import *
 
 app = Flask(__name__)
 
@@ -20,7 +21,7 @@ def signup():
         username = request.form.get("username")
         password = request.form.get("password")
         colorTheme = request.form.get("colorTheme")
-        #addUsers(username, password, colorTheme)
+        addUsers(username, password, colorTheme)
         session["username"] = username
         session["colorTheme"] = colorTheme
         return render_template("home.html", username=username, colorTheme=colorTheme)
@@ -33,7 +34,7 @@ def login():
     if request.method == "POST":
         username = request.form.get("username")
         password = request.form.get("password")
-        correct, colorTheme = True  #check(username, password)
+        correct, colorTheme = checkUser(username, password)
         if correct:
             session["username"] = username
             session["colorTheme"] = colorTheme
