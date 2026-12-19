@@ -18,9 +18,10 @@ def index():
 @app.route("/signup", methods=["POST", "GET"])
 def signup():
     if request.method == "POST":
-        username = request.get_json("username")
-        password = request.get_json("password")
-        colorTheme = request.get_json("colorTheme")
+        data = request.get_json()
+        username = data.get("username")
+        password = data.get("password")
+        colorTheme = data.get("colorTheme")
         addUsers(username, password, colorTheme)
         session["username"] = username
         session["colorTheme"] = colorTheme
@@ -32,8 +33,9 @@ def signup():
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
-        username = request.form.get("username")
-        password = request.form.get("password")
+        data = request.get_json()
+        username = data.get("username")
+        password = data.get("password")
         correct, colorTheme = checkUser(username, password)
         if correct:
             session["username"] = username

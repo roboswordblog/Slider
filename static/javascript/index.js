@@ -120,29 +120,29 @@ const indexHtml = `
 bodyElement = document.getElementById("bodySpace");
 
 async function sendAndGetData(url, payload) {
-  try {
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json'
-      },
-      body: JSON.stringify(payload)
-    });
+    try {
+        const response = await fetch(url, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            },
+            body: JSON.stringify(payload)
+        });
 
-    if (!response.ok) {
-      throw new Error(`HTTP error! Status: ${response.status}`);
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.message || `HTTP error: ${response.status}`);
+        }
+
+        return data;
+
+    } catch (error) {
+        console.error("Request failed:", error);
+        return null;
     }
-
-    const data = await response.json();
-    console.log('Received from server:', data);
-    return data;
-
-  } catch (error) {
-    console.error('Request failed:', error);
-  }
 }
-
 
 function loginPage(){
   bodyElement.innerHTML = loginHtml;
@@ -159,7 +159,11 @@ function indexPage(){
 window.addEventListener("DOMContentLoaded", indexPage);
 
 function signup(){
-  var signupUsername = document.getElementById("usernameSignup");
-  var signupPassword = document.getElementById("passwordSignup")
-  sendAndGetData()
+  var signupUsername = document.getElementById("usernameSignup").value;
+  var signupPassword = document.getElementById("passwordSignup").value;
+  sendAndGetData("/signup",{
+    "username": signupUsername,
+    "password": signupPassword,
+    "color": "black"
+  })
 }
