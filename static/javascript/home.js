@@ -16,3 +16,7 @@ function projectsHTML(){
 function communityHTML(){
     bodyElement.innerHTML = communityHTML
 }
+
+function eventsHTML(){
+    bodyElement.innerHTML = eventsHTML
+}
