@@ -145,19 +145,21 @@ async function sendAndGetData(url, payload) {
 
 
 function loginPage(){
-  bodyElement.innerHTML = loginHtml
+  bodyElement.innerHTML = loginHtml;
 }
 
 function signupPage(){
-  bodyElement.innerHTML = signupHtml
+  bodyElement.innerHTML = signupHtml;
 }
 
 function indexPage(){
-  bodyElement.innerHTML = indexHtml
+  bodyElement.innerHTML = indexHtml;
 }
 
 window.addEventListener("DOMContentLoaded", indexPage);
 
 function signup(){
-    // var signupUsername =
+  var signupUsername = document.getElementById("usernameSignup");
+  var signupPassword = document.getElementById("passwordSignup")
+
 }
