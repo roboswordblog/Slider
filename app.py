@@ -15,19 +15,26 @@ def index():
     return render_template("index.html")
 
 
-@app.route("/signup", methods=["POST", "GET"])
+@app.route("/signup", methods=["POST"])
 def signup():
-    if request.method == "POST":
-        data = request.get_json()
-        username = data.get("username")
-        password = data.get("password")
-        colorTheme = data.get("colorTheme")
-        addUsers(username, password, colorTheme)
-        session["username"] = username
-        session["colorTheme"] = colorTheme
-        return render_template("home.html", username=username, colorTheme=colorTheme)
+    data = request.get_json()
 
-    return None
+    username = data.get("username")
+    password = data.get("password")
+    colorTheme = data.get("colorTheme")
+
+    d = addUsers(username, password, colorTheme)
+
+    if d == False:
+        return jsonify({"correct": False})
+
+    session["username"] = username
+    session["colorTheme"] = colorTheme
+
+    return jsonify({
+        "correct": True,
+        "redirect": "/home"
+    })
 
 
 @app.route("/login", methods=["GET", "POST"])
@@ -46,6 +53,16 @@ def login():
     return None
 
 
+@app.route("/home", methods=["GET"])
+def home():
+    if "username" not in session:
+        return jsonify({"correct": False, "message": "Not authenticated"}), 401
+
+    return render_template(
+        "home.html",
+        username=session["username"],
+        colorTheme=session["colorTheme"]
+    )
 @app.route("/createProject", methods=["POST"])
 def createProject():
     if request.method == "POST":

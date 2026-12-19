@@ -26,6 +26,7 @@ const loginHtml = `
 
 const signupHtml = `
     <div class="centerCard">
+        <p class="hidden">This username is taken</p>
         <h2>Create Your Account</h2>
         <p>Join the Slider community.</p>
 
@@ -158,12 +159,20 @@ function indexPage(){
 
 window.addEventListener("DOMContentLoaded", indexPage);
 
-function signup(){
-  var signupUsername = document.getElementById("usernameSignup").value;
-  var signupPassword = document.getElementById("passwordSignup").value;
-  sendAndGetData("/signup",{
-    "username": signupUsername,
-    "password": signupPassword,
-    "color": "black"
-  })
+async function signup(){
+    const signupUsername = document.getElementById("usernameSignup").value;
+    const signupPassword = document.getElementById("passwordSignup").value;
+    const signupColor = document.getElementById("color").value;
+
+    const worked = await sendAndGetData("/signup", {
+        username: signupUsername,
+        password: signupPassword,
+        colorTheme: signupColor
+    });
+
+    if (worked && worked.correct === true) {
+        window.location.href = worked.redirect;
+    } else {
+        console.log("Signup failed");
+    }
 }
