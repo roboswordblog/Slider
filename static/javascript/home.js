@@ -46,9 +46,28 @@ const projectsHTML = `
                     <p>Start a Python project.</p>
                 </button>
 
-                <button class="templateButton" onclick="selectTemplate('Java')" id="javaTemplate">
-                    <h3>Java</h3>
-                    <p>Start a Java project.</p>
+                <button class="templateButton" onclick="selectTemplate('Flask')" id="flaskTemplate">
+                    <h3>Flask</h3>
+                    <p>Start a Flask project.</p>
+                </button>
+
+                <button class="templateButton" onclick="selectTemplate('Frontend')" id="frontendTemplate">
+                    <h3>Frontend</h3>
+                    <p>Start a HTML, css, and javascript project.</p>
+                </button>
+                <button class="templateButton" onclick="selectTemplate('Pytorch')" id="pytorchTemplate">
+                    <h3>Pytorch</h3>
+                    <p>Start a pytorch project.</p>
+                </button>
+
+                <button class="templateButton" onclick="selectTemplate('Multiplayer')" id="multiplayerTemplate">
+                    <h3>Multiplayer Game</h3>
+                    <p>Start a multiplayer game.</p>
+                </button>
+
+                <button class="templateButton" onclick="selectTemplate('Blank')" id="blankTemplate">
+                    <h3>Clean</h3>
+                    <p>Start a completely blank project.</p>
                 </button>
             </div>
 
