@@ -111,3 +111,16 @@ function createProject() {
     console.log("Project name:", projectName);
 }
 window.addEventListener("DOMContentLoaded", projectsTab);
+
+let selectedTemplate = null;
+
+function selectTemplate(template) {
+    selectedTemplate = template;
+
+    document.querySelectorAll(".templateButton").forEach(button => {
+        button.classList.toggle(
+            "selected",
+            button.id === template.toLowerCase() + "Template"
+        );
+    });
+}
