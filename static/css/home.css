@@ -1,3 +1,4 @@
+
 * {
     margin: 0;
     padding: 0;
@@ -77,6 +78,7 @@ body {
     display: flex;
     flex-direction: column;
     gap: 9px;
+    z-index: 5;
 }
 
 .leftSideBar button {
@@ -119,30 +121,6 @@ body {
         #0b0b0e;
 }
 
-/* RESPONSIVE */
-
-@media (max-width: 650px) {
-    .topsidebar,
-    .leftSideBar {
-        width: 180px;
-    }
-
-    #home {
-        left: 180px;
-        width: calc(100% - 180px);
-        padding: 20px;
-    }
-
-    .topsidebar {
-        padding: 0 12px;
-        gap: 6px;
-    }
-
-    .title {
-        font-size: 22px;
-    }
-}
-
 /* PROJECTS TOPBAR */
 
 .topbar {
@@ -167,29 +145,43 @@ body {
     font-size: 14px;
 }
 
+/* ORANGE BUTTON */
+
 .orangeButton {
-    background: #f07832;
+    background: linear-gradient(135deg, #f07832, #e85d25);
     color: white;
-    border: none;
+    border: 1px solid rgba(255, 255, 255, 0.08);
     border-radius: 9px;
     padding: 13px 20px;
     font-size: 14px;
     font-weight: 700;
     cursor: pointer;
-    transition: 0.2s ease;
+    transition: 0.25s ease;
+    box-shadow: 0 4px 15px rgba(240, 120, 50, 0.12);
 }
 
 .orangeButton:hover {
-    background: #ff914d;
-    transform: translateY(-2px);
+    background: linear-gradient(135deg, #ff914d, #f07832);
+    transform: translateY(-3px);
+    box-shadow: 0 7px 22px rgba(240, 120, 50, 0.25);
 }
 
-.projectsHeader {
+.orangeButton:active {
+    transform: translateY(0) scale(0.97);
+}
+
+/* PROJECTS AREA */
+
+#projects {
     margin-top: 35px;
 }
 
 .projectsHeader h2 {
     font-size: 21px;
+}
+
+.projectsHeader p {
+    margin-top: 8px;
 }
 
 /* PROJECT SETUP OVERLAY */
@@ -202,20 +194,49 @@ body {
     align-items: center;
     justify-content: center;
     padding: 20px;
-    background: rgba(0, 0, 0, 0.55);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
+    background: rgba(0, 0, 0, 0.65);
+    backdrop-filter: blur(9px);
+    -webkit-backdrop-filter: blur(9px);
+    animation: overlayFade 0.25s ease;
 }
+
+@keyframes overlayFade {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+/* SETUP WINDOW */
 
 .projectSetupWindow {
     width: 100%;
     max-width: 570px;
-    background: #18181e;
+    max-height: 90vh;
+    display: flex;
+    flex-direction: column;
+    background: linear-gradient(145deg, #1c1c23, #151519);
     border: 1px solid #35353e;
     border-radius: 16px;
     overflow: hidden;
-    box-shadow: 0 20px 80px rgba(0, 0, 0, 0.6);
+    box-shadow: 0 20px 80px rgba(0, 0, 0, 0.65);
+    animation: windowEnter 0.3s ease;
 }
+
+@keyframes windowEnter {
+    from {
+        opacity: 0;
+        transform: translateY(15px) scale(0.97);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+/* SETUP HEADER */
 
 .setupTopbar {
     display: flex;
@@ -223,10 +244,12 @@ body {
     align-items: flex-start;
     padding: 25px;
     border-bottom: 1px solid #303039;
+    flex-shrink: 0;
 }
 
 .setupTopbar h2 {
     font-size: 23px;
+    letter-spacing: -0.5px;
 }
 
 .setupTopbar p,
@@ -242,14 +265,19 @@ body {
     color: #999;
     font-size: 27px;
     cursor: pointer;
+    transition: 0.2s ease;
 }
 
 .closeButton:hover {
     color: white;
+    transform: rotate(90deg);
 }
+
+/* SETUP CONTENT */
 
 .setupContent {
     padding: 25px;
+    overflow-y: auto;
 }
 
 .setupContent label {
@@ -269,47 +297,49 @@ body {
     outline: none;
     font-size: 14px;
     margin-bottom: 30px;
+    transition: 0.2s ease;
 }
 
 .setupContent input:focus {
     border-color: #f07832;
+    box-shadow: 0 0 0 3px rgba(240, 120, 50, 0.1);
 }
 
 .setupContent > h2 {
     font-size: 19px;
 }
 
+/* TEMPLATE OPTIONS - VERTICAL STACK */
+
 .templateOptions {
     display: flex;
+    flex-direction: column;
     gap: 12px;
     margin-top: 18px;
 }
 
+/* TEMPLATE BUTTONS */
+
 .templateButton {
-    flex: 1;
+    width: 100%;
+    min-height: 85px;
     text-align: left;
-    padding: 20px;
+    padding: 18px 20px;
     background: #222229;
     color: white;
     border: 2px solid #383841;
-    border-radius: 10px;
+    border-radius: 11px;
     cursor: pointer;
-    transition: 0.2s ease;
-}
-
-.templateButton.selected {
-    background: #30251f;
-    border: 2px solid #f07832;
-    box-shadow: 0 0 18px rgba(240, 120, 50, 0.25);
-}
-
-.templateButton.selected:hover {
-    background: #30251f;
-    border-color: #f07832;
+    transition:
+        background 0.2s ease,
+        border-color 0.2s ease,
+        transform 0.2s ease,
+        box-shadow 0.2s ease;
 }
 
 .templateButton h3 {
     font-size: 16px;
+    font-weight: 700;
 }
 
 .templateButton p {
@@ -318,12 +348,40 @@ body {
     margin-top: 8px;
 }
 
+.templateButton:hover {
+    background: #303039;
+    border-color: #f07832;
+    transform: translateX(4px);
+}
+
+/* SELECTED TEMPLATE */
+
+.templateButton.selected {
+    background: #30251f;
+    border: 2px solid #f07832;
+    box-shadow: 0 0 18px rgba(240, 120, 50, 0.2);
+}
+
+.templateButton.selected:hover {
+    background: #30251f;
+    border-color: #f07832;
+    transform: translateX(4px);
+}
+
+.templateButton:active {
+    transform: scale(0.99);
+}
+
+/* SETUP FOOTER */
+
 .setupBottom {
     display: flex;
     justify-content: flex-end;
     gap: 12px;
     padding: 20px 25px;
     border-top: 1px solid #303039;
+    background: #18181e;
+    flex-shrink: 0;
 }
 
 .cancelButton {
@@ -333,19 +391,81 @@ body {
     border-radius: 8px;
     padding: 12px 18px;
     cursor: pointer;
+    transition: 0.2s ease;
 }
 
 .cancelButton:hover {
     background: #383841;
+    border-color: #55555f;
 }
 
-@media (max-width: 500px) {
+/* SCROLLBAR */
+
+.setupContent::-webkit-scrollbar,
+#home::-webkit-scrollbar {
+    width: 7px;
+}
+
+.setupContent::-webkit-scrollbar-track,
+#home::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.setupContent::-webkit-scrollbar-thumb,
+#home::-webkit-scrollbar-thumb {
+    background: #42424c;
+    border-radius: 10px;
+}
+
+.setupContent::-webkit-scrollbar-thumb:hover,
+#home::-webkit-scrollbar-thumb:hover {
+    background: #686875;
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 650px) {
+    .topsidebar,
+    .leftSideBar {
+        width: 180px;
+    }
+
+    #home {
+        left: 180px;
+        width: calc(100% - 180px);
+        padding: 20px;
+    }
+
+    .topsidebar {
+        padding: 0 12px;
+        gap: 6px;
+    }
+
+    .title {
+        font-size: 22px;
+    }
+
     .topbar {
         align-items: flex-start;
         flex-direction: column;
     }
+}
 
-    .templateOptions {
-        flex-direction: column;
+@media (max-width: 500px) {
+    .projectSetupOverlay {
+        padding: 10px;
+    }
+
+    .projectSetupWindow {
+        max-height: 95vh;
+    }
+
+    .setupTopbar,
+    .setupContent {
+        padding: 18px;
+    }
+
+    .setupBottom {
+        padding: 15px 18px;
     }
 }
