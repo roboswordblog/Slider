@@ -291,16 +291,21 @@ body {
     padding: 20px;
     background: #222229;
     color: white;
-    border: 1px solid #383841;
+    border: 2px solid #383841;
     border-radius: 10px;
     cursor: pointer;
     transition: 0.2s ease;
 }
 
-.templateButton:hover {
-    background: #2c2c35;
+.templateButton.selected {
+    background: #30251f;
+    border: 2px solid #f07832;
+    box-shadow: 0 0 18px rgba(240, 120, 50, 0.25);
+}
+
+.templateButton.selected:hover {
+    background: #30251f;
     border-color: #f07832;
-    transform: translateY(-2px);
 }
 
 .templateButton h3 {
