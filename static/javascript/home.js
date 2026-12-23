@@ -98,7 +98,16 @@ const accountHTML = `
          <img src="{{ url_for('static', filename=f'images/{profilePic}') }}" class="profileImage">
          {% elif profilePic == None %}
          <img src="{{ url_for('static', filename='images/noProfileDay.png')}}"
-        </div>
+    </div>
+    <div id="stats">
+        <p>Coins: </p>
+        <p>Max day streak: </p>
+        <p>Events Participated In: </p>
+        <p>Events Won: </p>
+    </div>
+    <div id="commitTracker">
+    
+    </div>
 </div>
 `
 
