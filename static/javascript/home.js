@@ -93,6 +93,12 @@ const eventsHTML = ``;
 const friendsHTML = ``;
 const accountHTML = `
 <div>
+    <div id="profilePic">
+        {% if profilePic != None %}
+         <img src="{{ url_for('static', filename=f'images/{profilePic}') }}" class="profileImage">
+         {% elif profilePic == None %}
+         <img src="{{ url_for('static', filename='images/noProfileDay.png')}}"
+        </div>
 </div>
 `
 
