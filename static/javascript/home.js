@@ -1,4 +1,6 @@
 
+
+// features to add to the actual html is the daily streak feature ect
 const projectsHTML = `
 <div class="topbar">
     <div class="topbarText">
@@ -89,6 +91,10 @@ const agentsHTML = ``;
 const communityHTML = ``;
 const eventsHTML = ``;
 const friendsHTML = ``;
+const accountHTML = `
+<div>
+</div>
+`
 
 const bodyElement = document.getElementById("home");
 
