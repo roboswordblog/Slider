@@ -93,20 +93,23 @@ const eventsHTML = ``;
 const friendsHTML = ``;
 const accountHTML = `
 <div>
+    // top left
     <div id="profilePic">
         {% if profilePic != None %}
          <img src="{{ url_for('static', filename=f'images/{profilePic}') }}" class="profileImage">
          {% elif profilePic == None %}
          <img src="{{ url_for('static', filename='images/noProfileDay.png')}}"
     </div>
+    // top right
     <div id="stats">
         <p>Coins: </p>
         <p>Max day streak: </p>
         <p>Events Participated In: </p>
         <p>Events Won: </p>
     </div>
+    // bottom right
     <div id="commitTracker">
-    
+
     </div>
 </div>
 `
