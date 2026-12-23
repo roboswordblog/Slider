@@ -94,6 +94,7 @@ const friendsHTML = ``;
 const accountHTML = `
 <div>
     // top left
+    <h1>{{ Username }}'s Profile</h1>
     <div id="profilePic">
         {% if profilePic != None %}
          <img src="{{ url_for('static', filename=f'images/{profilePic}') }}" class="profileImage">
@@ -102,6 +103,7 @@ const accountHTML = `
     </div>
     // top right
     <div id="stats">
+        <h3>Stats</h3>
         <p>Coins: </p>
         <p>Max day streak: </p>
         <p>Events Participated In: </p>
@@ -110,6 +112,8 @@ const accountHTML = `
     // bottom right
     <div id="commitTracker">
 
+    </div>
+    <div id="badgesProjects">
     </div>
 </div>
 `
