@@ -367,7 +367,10 @@ function escapeHTML(value) {
 const bodyElement = document.getElementById("home");
 
 function projectsTab() {
-    bodyElement.innerHTML = projectsHTML;
+    const bodyElement = document.getElementById("home");
+    if (bodyElement) {
+        bodyElement.innerHTML = projectsHTML;
+    }
 }
 
 function agentsTab() {
@@ -435,5 +438,8 @@ function createProject() {
 function editProfile() {
     console.log("Edit profile clicked");
 }
-
-window.addEventListener("DOMContentLoaded", projectsTab);
+window.addEventListener("DOMContentLoaded", () => {
+    if (document.getElementById("home")) {
+        projectsTab();
+    }
+});

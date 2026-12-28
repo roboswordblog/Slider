@@ -37,20 +37,25 @@ def signup():
     })
 
 
-@app.route("/login", methods=["GET", "POST"])
+@app.route("/login", methods=["POST"])
 def login():
-    if request.method == "POST":
-        data = request.get_json()
-        username = data.get("username")
-        password = data.get("password")
-        correct, colorTheme = checkUser(username, password)
-        if correct:
-            session["username"] = username
-            session["colorTheme"] = colorTheme
-            return render_template
-        else:
-            return jsonify({"correct": False})
-    return None
+    data = request.get_json()
+
+    username = data.get("username")
+    password = data.get("password")
+
+    correct, colorTheme = checkUser(username, password)
+
+    if correct:
+        session["username"] = username
+        session["colorTheme"] = colorTheme
+
+        return jsonify({
+            "correct": True,
+            "redirect": "/home"
+        })
+
+    return jsonify({"correct": False})
 
 
 @app.route("/home", methods=["GET"])
@@ -61,9 +66,16 @@ def home():
     return render_template(
         "home.html",
         username=session["username"],
-        colorTheme=session["colorTheme"]
-    )
+        colorTheme=session["colorTheme"],
 
+        profilePic=None,
+
+        coins=250,
+        currentStreak=5,
+        maxStreak=14,
+        eventsParticipated=8,
+        eventsWon=3
+    )
 
 @app.route("/createProject", methods=["POST"])
 def createProject():

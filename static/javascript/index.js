@@ -176,3 +176,20 @@ async function signup(){
         console.log("Signup failed");
     }
 }
+async function login() {
+    const username = document.getElementById("username").value;
+    const password = document.getElementById("password").value;
+
+    const worked = await sendAndGetData("/login", {
+        username: username,
+        password: password
+    });
+
+    if (worked && worked.correct === true) {
+        window.location.href = worked.redirect;
+    } else {
+        console.log("Login failed");
+    }
+}
+
+
