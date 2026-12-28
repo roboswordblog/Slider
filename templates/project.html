@@ -13,13 +13,18 @@
     <div class="topsidebar">
         <div class="brand">
             <p class="title">Slider</p>
-            <span class="projectLabel" id="projectTitle">Untitled Project</span>
+            <span class="projectLabel" id="projectTitle">Project</span>
         </div>
 
         <div class="topActions">
-            <span class="saveStatus" id="saveStatus">All changes saved</span>
+            <span id="saveStatus">Connecting...</span>
+
+            <button class="commitButton" onclick="commitProject()">
+                Commit
+            </button>
+
             <button class="runButton" onclick="runCode()">
-                <span>▶</span> Run
+                ▶ Run
             </button>
         </div>
     </div>
@@ -48,9 +53,10 @@
 
     <div id="workspace">
 
-        <div id="filesBar" class="workspacePanel">
+        <div id="filesBar">
             <div class="panelHeader">
                 <h3>Explorer</h3>
+
                 <div class="panelActions">
                     <button onclick="createFile()" title="New file">＋</button>
                     <button onclick="createFolder()" title="New folder">▱</button>
@@ -63,61 +69,50 @@
                     <strong id="fileProjectName">PROJECT</strong>
                 </div>
 
-                <div id="fileTree">
-                    <button class="fileItem selected" onclick="openFile('main.py', this)">
-                        <span class="fileIcon pythonIcon">Py</span>
-                        main.py
-                    </button>
-
-                    <button class="fileItem" onclick="openFile('README.md', this)">
-                        <span class="fileIcon markdownIcon">M</span>
-                        README.md
-                    </button>
-                </div>
+                <div id="fileTree"></div>
             </div>
         </div>
 
         <div id="ide">
             <div class="editorTabs">
-                <div class="editorTab active" id="activeFileTab">
-                    <span class="fileIcon pythonIcon">Py</span>
-                    <span id="activeFileName">main.py</span>
-                    <span class="tabClose">×</span>
+                <div class="editorTab active">
+                    <span class="fileIcon" id="activeFileIcon">?</span>
+                    <span id="activeFileName">No file selected</span>
                 </div>
             </div>
 
             <div class="editorToolbar">
-                <div>
-                    <span id="editorBreadcrumb">main.py</span>
-                </div>
+                <span id="editorBreadcrumb">No file selected</span>
 
                 <div class="editorActions">
-                    <button onclick="saveFile()">Save</button>
+                    <button onclick="saveCurrentFile()">Save</button>
+                    <button onclick="deleteCurrentFile()">Delete</button>
                 </div>
             </div>
 
             <div class="editorArea">
                 <div class="lineNumbers" id="lineNumbers">1</div>
+
                 <textarea
                     id="codeEditor"
                     spellcheck="false"
                     autocapitalize="off"
                     autocomplete="off"
                     autocorrect="off"
-                    oninput="editorChanged()"
-                    onscroll="syncEditorScroll()"
-                >print("Hello, Slider!")</textarea>
+                    placeholder="Select a file to start editing..."
+                    disabled
+                ></textarea>
             </div>
         </div>
 
         <div id="output">
-            <div class="panelHeader outputHeader">
+            <div class="panelHeader">
                 <div class="outputTitle">
                     <span class="statusDot"></span>
                     <h3>Output</h3>
                 </div>
 
-                <button onclick="clearOutput()" title="Clear output">⌫</button>
+                <button onclick="clearOutput()">⌫</button>
             </div>
 
             <div id="outputContent">
@@ -137,6 +132,7 @@
                 <button class="terminalTab active" onclick="showTerminal()">
                     Terminal
                 </button>
+
                 <button class="terminalTab" onclick="showProblems()">
                     Problems
                 </button>
@@ -145,24 +141,25 @@
             <button class="terminalClear" onclick="clearTerminal()">Clear</button>
         </div>
 
-        <div id="terminalContent">
-            <div class="terminalLine">
-                <span class="terminalPrompt">slider $</span>
-                <span>Workspace ready.</span>
-            </div>
-        </div>
+        <div id="terminalContent"></div>
 
         <div class="terminalInputArea">
             <span class="terminalPrompt">slider $</span>
+
             <input
                 type="text"
                 id="terminalInput"
-                placeholder="Enter a command..."
+                placeholder="Terminal is not connected yet"
                 autocomplete="off"
-                onkeydown="handleTerminalInput(event)"
+                disabled
             >
         </div>
     </div>
+
+    <script>
+        window.sliderProjectId = {{ project_id|tojson }};
+        window.sliderProjectName = {{ project_name|default("Project")|tojson }};
+    </script>
 
     <script src="{{ url_for('static', filename='javascript/project.js') }}"></script>
 
