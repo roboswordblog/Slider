@@ -17,6 +17,21 @@
 
   <div id="home">
   </div>
+  <script>
+    <script>
+    window.sliderUser = {
+        username: {{ username|tojson }},
+        profilePic: {{ profilePic|tojson }},
+        coins: {{ coins|default(0)|tojson }},
+        currentStreak: {{ currentStreak|default(0)|tojson }},
+        maxStreak: {{ maxStreak|default(0)|tojson }},
+        eventsParticipated: {{ eventsParticipated|default(0)|tojson }},
+        eventsWon: {{ eventsWon|default(0)|tojson }}
+    };
+</script>
+
+<script src="{{ url_for('static', filename='javascript/home.js') }}"></script>
+  </script>
   <script src="{{ url_for('static', filename='javascript/home.js') }}"></script>
 
 </body>
