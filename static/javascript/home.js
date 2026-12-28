@@ -416,7 +416,7 @@ function selectTemplate(template) {
     });
 }
 
-function createProject() {
+async function createProject() {
     const projectName = document.getElementById("projectName").value.trim();
 
     if (!projectName) {
@@ -429,10 +429,35 @@ function createProject() {
         return;
     }
 
-    console.log("Project name:", projectName);
-    console.log("Selected template:", selectedTemplate);
+    try {
+        const response = await fetch("/createProject", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                name: projectName,
+                type: selectedTemplate
+            })
+        });
 
-    // Connect this to your Flask createProject route.
+        if (!response.ok) {
+            alert("Failed to create project.");
+            return;
+        }
+
+        const data = await response.json();
+
+        if (data.success && data.redirect) {
+            window.location.href = data.redirect;
+        } else {
+            alert(data.message || "Something went wrong.");
+        }
+
+    } catch (error) {
+        console.error("Project creation error:", error);
+        alert("Could not connect to the server.");
+    }
 }
 
 function editProfile() {

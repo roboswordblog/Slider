@@ -129,11 +129,26 @@ def createProject():
 
     session["projectId"] = projectId
 
+    return jsonify({
+        "success": True,
+        "redirect": f"/project/{projectId}"
+    })
+
+@app.route("/project/<projectId>", methods=["GET"])
+def openProject(projectId):
+    if "username" not in session:
+        return jsonify({"correct": False}), 401
+
+    project = getProject(projectId)
+
+    if not project:
+        return "Project not found", 404
+
     return render_template(
         "project.html",
         project_id=projectId,
-        project_name=projectName,
-        projectType=projectType
+        project_name=project["name"],
+        project_type=project["type"]
     )
 
 
