@@ -1,3 +1,1 @@
 john doe,hi,Black
-john doe,hi,Black
-john doe,hi,Black

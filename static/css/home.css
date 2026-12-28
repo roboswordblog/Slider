@@ -470,14 +470,16 @@ body {
     }
 }
 
-/* Account Page Layout */
+/* ACCOUNT PAGE LAYOUT */
+
 .accountPage {
     width: min(1200px, calc(100% - 64px));
     margin: 0 auto;
     padding: 40px 0 60px;
 }
 
-/* Profile Header */
+/* PROFILE HEADER */
+
 .accountHeader {
     display: flex;
     align-items: center;
@@ -485,7 +487,7 @@ body {
     gap: 24px;
     margin-bottom: 32px;
     padding-bottom: 28px;
-    border-bottom: 1px solid #e5e5e5;
+    border-bottom: 1px solid #29292f;
 }
 
 .profileIdentity {
@@ -501,44 +503,141 @@ body {
     border-radius: 50%;
     object-fit: cover;
     flex-shrink: 0;
+    border: 2px solid #38383f;
 }
 
-/* Main Dashboard Grid */
+.profileLabel,
+.cardEyebrow {
+    color: #f07832;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 1.5px;
+    margin-bottom: 8px;
+}
+
+.accountHeader h1 {
+    font-size: 30px;
+    font-weight: 800;
+    letter-spacing: -1px;
+}
+
+.profileSubtitle {
+    color: #92929e;
+    font-size: 14px;
+    margin-top: 7px;
+}
+
+.accountEditButton {
+    padding: 12px 19px;
+    background: #222228;
+    color: white;
+    border: 1px solid #38383f;
+    border-radius: 9px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: 0.2s ease;
+}
+
+.accountEditButton:hover {
+    background: #303039;
+    border-color: #f07832;
+    transform: translateY(-2px);
+}
+
+/* MAIN DASHBOARD GRID */
+
 .accountDashboard {
     display: grid;
     grid-template-columns: minmax(260px, 0.8fr) minmax(0, 1.5fr);
-    gap: 24px;
+    gap: 22px;
     align-items: stretch;
 }
 
-/* Dashboard Cards */
+/* DASHBOARD CARDS */
+
 .streakCard,
 .statsCard,
 .commitTracker,
 .badgesSection {
-    background: #ffffff;
-    border: 1px solid #e5e5e5;
-    border-radius: 16px;
+    background: linear-gradient(145deg, #1c1c23, #151519);
+    border: 1px solid #303039;
+    border-radius: 15px;
     padding: 26px;
     min-width: 0;
     box-sizing: border-box;
+    transition: border-color 0.2s ease, transform 0.2s ease;
 }
 
-/* Streak */
+.streakCard:hover,
+.statsCard:hover,
+.commitTracker:hover,
+.badgesSection:hover {
+    border-color: #484852;
+}
+
+/* SECTION HEADINGS */
+
+.sectionHeading h2,
+.streakTop h2 {
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+}
+
+.sectionHeading > div > p:not(.cardEyebrow) {
+    color: #92929e;
+    font-size: 13px;
+    margin-top: 7px;
+}
+
+/* STREAK */
+
 .streakCard {
     display: flex;
     flex-direction: column;
 }
 
+.streakTop {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.streakIcon {
+    width: 43px;
+    height: 43px;
+    display: grid;
+    place-items: center;
+    background: rgba(240, 120, 50, 0.12);
+    border: 1px solid rgba(240, 120, 50, 0.2);
+    border-radius: 11px;
+    font-size: 21px;
+}
+
 .streakNumber {
     font-size: 64px;
-    font-weight: 750;
+    font-weight: 800;
+    letter-spacing: -3px;
+    color: #f07832;
     margin: 24px 0 8px;
+}
+
+.streakNumber span {
+    font-size: 18px;
+    color: #92929e;
+    letter-spacing: 0;
+}
+
+.streakDescription {
+    color: #92929e;
+    font-size: 13px;
+    line-height: 1.6;
 }
 
 .streakDivider {
     height: 1px;
-    background: #e5e5e5;
+    background: #303039;
     margin: 24px 0 16px;
 }
 
@@ -547,13 +646,20 @@ body {
     justify-content: space-between;
     gap: 12px;
     margin-top: 12px;
+    font-size: 13px;
+    color: #92929e;
 }
 
-/* Statistics */
+.streakFooter strong {
+    color: #f5f5f5;
+}
+
+/* STATISTICS */
+
 .statsGrid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px;
+    gap: 14px;
     margin-top: 24px;
 }
 
@@ -562,16 +668,43 @@ body {
     align-items: center;
     gap: 14px;
     padding: 18px;
-    border-radius: 12px;
-    background: #f7f7f7;
+    border-radius: 11px;
+    background: #222228;
+    border: 1px solid #303039;
     min-width: 0;
+    transition: 0.2s ease;
+}
+
+.statItem:hover {
+    background: #292930;
+    border-color: #55555f;
+    transform: translateY(-2px);
+}
+
+.statIcon {
+    width: 40px;
+    height: 40px;
+    display: grid;
+    place-items: center;
+    background: #303039;
+    border-radius: 9px;
+    font-size: 19px;
+    flex-shrink: 0;
 }
 
 .statItem strong {
     font-size: 25px;
+    color: white;
 }
 
-/* Activity Tracker */
+.statItem p {
+    color: #92929e;
+    font-size: 12px;
+    margin-top: 4px;
+}
+
+/* ACTIVITY TRACKER */
+
 .commitTracker,
 .badgesSection {
     grid-column: 1 / -1;
@@ -590,6 +723,11 @@ body {
     text-align: center;
 }
 
+.trackerDays span {
+    color: #92929e;
+    font-size: 12px;
+}
+
 .trackerGrid {
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
@@ -600,10 +738,24 @@ body {
     aspect-ratio: 1;
     min-width: 0;
     border-radius: 5px;
-    background: #eeeeee;
+    background: #292930;
+    border: 1px solid #383841;
+    transition: 0.2s ease;
 }
 
-/* Badges */
+.trackerCell:hover {
+    background: #f07832;
+    border-color: #f07832;
+}
+
+.trackerNote {
+    color: #777783;
+    font-size: 12px;
+    margin-top: 17px;
+}
+
+/* BADGES */
+
 .badgesGrid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -613,18 +765,60 @@ body {
 
 .badgeItem {
     text-align: center;
-    padding: 24px 16px;
-    border: 1px solid #e8e8e8;
-    border-radius: 14px;
+    padding: 26px 16px;
+    background: #202026;
+    border: 1px solid #35353e;
+    border-radius: 13px;
     min-width: 0;
+    transition: 0.25s ease;
+}
+
+.badgeItem:hover {
+    background: #292930;
+    border-color: #f07832;
+    transform: translateY(-4px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
 }
 
 .badgeIcon {
-    font-size: 36px;
-    margin-bottom: 12px;
+    width: 65px;
+    height: 65px;
+    display: grid;
+    place-items: center;
+    margin: 0 auto 17px;
+    background: #303039;
+    border: 1px solid #42424c;
+    border-radius: 17px;
+    font-size: 30px;
 }
 
-/* Responsive Layout */
+.badgeItem h3 {
+    color: #f5f5f5;
+    font-size: 15px;
+    font-weight: 750;
+}
+
+.badgeItem p {
+    color: #92929e;
+    font-size: 12px;
+    line-height: 1.5;
+    margin-top: 8px;
+}
+
+.badgeStatus {
+    display: inline-block;
+    margin-top: 17px;
+    padding: 6px 10px;
+    background: rgba(240, 120, 50, 0.1);
+    border: 1px solid rgba(240, 120, 50, 0.2);
+    border-radius: 6px;
+    color: #f07832;
+    font-size: 10px;
+    font-weight: 700;
+}
+
+/* RESPONSIVE */
+
 @media (max-width: 800px) {
     .accountPage {
         width: calc(100% - 32px);
