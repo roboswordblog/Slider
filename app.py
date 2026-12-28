@@ -290,12 +290,13 @@ def runProject():
     return jsonify({
         "success": True,
         "output": (
-            "Starting project...\n"
-            "Loading environment...\n"
-            "Project: " + project["name"] + "\n"
-            "Container ready.\n"
-            "Hello from the dummy Slider runtime!"
+                "Starting project...\n"
+                "Loading environment...\n"
+                "Project: " + project["name"] + "\n"
+                                                "Container ready.\n"
+                                                "Hello from the dummy Slider runtime!"
         )
     })
+
 
 app.run(host="0.0.0.0", port=8080, debug=True)
