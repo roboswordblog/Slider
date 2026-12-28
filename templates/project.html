@@ -1,1 +1,38 @@
+<!DOCTYPE html>
+<head>
+  <title>Slider</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/project.css') }}">
+</head>
+<body>
+  <div class="topsidebar">
+    <p class="title">Slider</p>
+    <button onclick="runCode()">Run</button>
+  </div>
+
+  <div class="leftSideBar">
+    <button onclick="filesOpen()">Files</button>
+    <button onclick="agent()">Agent</button>
+    <button onclick="projectDesc()">Project Description</button>
+    <button onclick="friendsTab()">Friends</button>
+  </div>
+
+  <div id="filesBar">
+
+  </div>
+
+  <div id="ide">
+
+  </div>
+
+  <div id="output">
+
+  </div>
+
+  <div id="terminal">
+
+  </div>
+
+  <script src="{{ url_for('static', filename='javascript/project.js') }}"></script>
+
+</body>
 
