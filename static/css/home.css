@@ -469,3 +469,195 @@ body {
         padding: 15px 18px;
     }
 }
+
+/* Account Page Layout */
+.accountPage {
+    width: min(1200px, calc(100% - 64px));
+    margin: 0 auto;
+    padding: 40px 0 60px;
+}
+
+/* Profile Header */
+.accountHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    margin-bottom: 32px;
+    padding-bottom: 28px;
+    border-bottom: 1px solid #e5e5e5;
+}
+
+.profileIdentity {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    min-width: 0;
+}
+
+.profileImage {
+    width: 76px;
+    height: 76px;
+    border-radius: 50%;
+    object-fit: cover;
+    flex-shrink: 0;
+}
+
+/* Main Dashboard Grid */
+.accountDashboard {
+    display: grid;
+    grid-template-columns: minmax(260px, 0.8fr) minmax(0, 1.5fr);
+    gap: 24px;
+    align-items: stretch;
+}
+
+/* Dashboard Cards */
+.streakCard,
+.statsCard,
+.commitTracker,
+.badgesSection {
+    background: #ffffff;
+    border: 1px solid #e5e5e5;
+    border-radius: 16px;
+    padding: 26px;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+/* Streak */
+.streakCard {
+    display: flex;
+    flex-direction: column;
+}
+
+.streakNumber {
+    font-size: 64px;
+    font-weight: 750;
+    margin: 24px 0 8px;
+}
+
+.streakDivider {
+    height: 1px;
+    background: #e5e5e5;
+    margin: 24px 0 16px;
+}
+
+.streakFooter {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 12px;
+}
+
+/* Statistics */
+.statsGrid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    margin-top: 24px;
+}
+
+.statItem {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 18px;
+    border-radius: 12px;
+    background: #f7f7f7;
+    min-width: 0;
+}
+
+.statItem strong {
+    font-size: 25px;
+}
+
+/* Activity Tracker */
+.commitTracker,
+.badgesSection {
+    grid-column: 1 / -1;
+}
+
+.trackerPlaceholder {
+    margin-top: 24px;
+    overflow-x: auto;
+}
+
+.trackerDays {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 12px;
+    text-align: center;
+}
+
+.trackerGrid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.trackerCell {
+    aspect-ratio: 1;
+    min-width: 0;
+    border-radius: 5px;
+    background: #eeeeee;
+}
+
+/* Badges */
+.badgesGrid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px;
+    margin-top: 24px;
+}
+
+.badgeItem {
+    text-align: center;
+    padding: 24px 16px;
+    border: 1px solid #e8e8e8;
+    border-radius: 14px;
+    min-width: 0;
+}
+
+.badgeIcon {
+    font-size: 36px;
+    margin-bottom: 12px;
+}
+
+/* Responsive Layout */
+@media (max-width: 800px) {
+    .accountPage {
+        width: calc(100% - 32px);
+    }
+
+    .accountDashboard {
+        grid-template-columns: 1fr;
+    }
+
+    .commitTracker,
+    .badgesSection {
+        grid-column: auto;
+    }
+
+    .badgesGrid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 500px) {
+    .accountHeader {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .statsGrid {
+        grid-template-columns: 1fr;
+    }
+
+    .streakCard,
+    .statsCard,
+    .commitTracker,
+    .badgesSection {
+        padding: 18px;
+    }
+}
