@@ -313,6 +313,8 @@ async function loadProject() {
 
 const collapsedFolders = new Set();
 const FOLDER_MARKER = ".slider-folder";
+let explorerClipboard = null;
+let activeContextMenu = null;
 
 function normalizePath(path) {
     return String(path).replace(/\\/g, "/").split("/")
@@ -425,6 +427,16 @@ function renderFileTree() {
             });
             row.append(folderButton, deleteButton);
             parent.appendChild(row);
+            row.addEventListener("contextmenu", event => {
+                event.preventDefault();
+                event.stopPropagation();
+                showExplorerContextMenu(event.clientX, event.clientY, [
+                    { label: "Copy folder", action: () => copyExplorerItem("folder", folder.path) },
+                    { label: "Paste into folder", action: () => pasteExplorerItem(folder.path), disabled: !explorerClipboard },
+                    { separator: true },
+                    { label: "Delete folder", danger: true, action: () => deleteFolder(folder.path) }
+                ]);
+            });
 
             if (!collapsedFolders.has(folder.path)) {
                 const children = document.createElement("div");
@@ -447,10 +459,142 @@ function renderFileTree() {
             name.textContent = file.name;
             button.append(icon, name);
             button.addEventListener("click", () => openFile(file.path));
+            button.addEventListener("contextmenu", event => {
+                event.preventDefault();
+                event.stopPropagation();
+                const parentPath = file.path.includes("/") ? file.path.slice(0, file.path.lastIndexOf("/")) : "";
+                showExplorerContextMenu(event.clientX, event.clientY, [
+                    { label: "Copy file", action: () => copyExplorerItem("file", file.path) },
+                    { label: "Paste here", action: () => pasteExplorerItem(parentPath), disabled: !explorerClipboard },
+                    { separator: true },
+                    { label: "Delete file", danger: true, action: () => deleteExplorerFile(file.path) }
+                ]);
+            });
             parent.appendChild(button);
         });
     }
+    fileTree.oncontextmenu = event => {
+        if (event.target.closest(".fileItem, .folderItem")) return;
+        event.preventDefault();
+        showExplorerContextMenu(event.clientX, event.clientY, [
+            { label: "Paste", action: () => pasteExplorerItem(""), disabled: !explorerClipboard },
+            { label: "New file", action: createFile },
+            { label: "New folder", action: createFolder }
+        ]);
+    };
     renderDirectory(root, fileTree);
+}
+
+function closeExplorerContextMenu() {
+    if (activeContextMenu) activeContextMenu.remove();
+    activeContextMenu = null;
+    document.removeEventListener("keydown", onContextMenuKey);
+}
+
+function showExplorerContextMenu(x, y, items) {
+    closeExplorerContextMenu();
+    const menu = document.createElement("div");
+    menu.className = "explorerContextMenu";
+    menu.addEventListener("contextmenu", event => event.preventDefault());
+    items.forEach(item => {
+        if (item.separator) {
+            const divider = document.createElement("div");
+            divider.className = "explorerContextDivider";
+            menu.appendChild(divider);
+            return;
+        }
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = item.danger ? "contextDanger" : "";
+        button.textContent = item.label;
+        button.disabled = Boolean(item.disabled);
+        button.addEventListener("click", async () => {
+            closeExplorerContextMenu();
+            if (item.action) await item.action();
+        });
+        menu.appendChild(button);
+    });
+    document.body.appendChild(menu);
+    const rect = menu.getBoundingClientRect();
+    menu.style.left = `${Math.max(8, Math.min(x, window.innerWidth - rect.width - 8))}px`;
+    menu.style.top = `${Math.max(8, Math.min(y, window.innerHeight - rect.height - 8))}px`;
+    activeContextMenu = menu;
+    setTimeout(() => {
+        document.addEventListener("click", closeExplorerContextMenu, { once: true });
+        document.addEventListener("keydown", onContextMenuKey);
+    }, 0);
+}
+
+function onContextMenuKey(event) {
+    if (event.key === "Escape") closeExplorerContextMenu();
+    if (!activeContextMenu) document.removeEventListener("keydown", onContextMenuKey);
+}
+
+function copyExplorerItem(type, path) {
+    const prefix = type === "folder" ? path + "/" : path;
+    const entries = Object.keys(files)
+        .filter(filePath => type === "folder" ? filePath.startsWith(prefix) : filePath === path)
+        .map(filePath => ({ relative: type === "folder" ? filePath.slice(prefix.length) : filePath.split("/").pop(), content: files[filePath] }));
+    if (!entries.length) return;
+    explorerClipboard = { type, name: path.split("/").pop(), entries };
+    addTerminalLine(`Copied ${type} ${path}`);
+}
+
+async function pasteExplorerItem(targetFolder) {
+    if (!explorerClipboard) return;
+    const clipboard = explorerClipboard;
+    const baseName = clipboard.name;
+    let destinationName = baseName;
+    let destinationRoot = targetFolder ? `${targetFolder}/${destinationName}` : destinationName;
+    const exists = root => clipboard.type === "folder"
+        ? Object.keys(files).some(path => path === root || path.startsWith(root + "/"))
+        : Object.prototype.hasOwnProperty.call(files, root);
+    let copyNumber = 1;
+    while (exists(destinationRoot)) {
+        const dot = clipboard.type === "file" ? destinationName.lastIndexOf(".") : -1;
+        const stem = dot > 0 ? destinationName.slice(0, dot) : destinationName;
+        const extension = dot > 0 ? destinationName.slice(dot) : "";
+        destinationName = `${stem} copy${copyNumber > 1 ? ` ${copyNumber}` : ""}${extension}`;
+        destinationRoot = targetFolder ? `${targetFolder}/${destinationName}` : destinationName;
+        copyNumber++;
+    }
+    const created = [];
+    try {
+        for (const entry of clipboard.entries) {
+            const newPath = clipboard.type === "folder"
+                ? `${destinationRoot}/${entry.relative}`
+                : destinationRoot;
+            await apiRequest(API.file, "POST", { project_id: projectId, path: newPath, content: entry.content });
+            files[newPath] = entry.content;
+            modifiedFiles[newPath] = entry.content;
+            created.push(newPath);
+        }
+        saveLocalCache();
+        renderFileTree();
+        updateSaveStatus("Pasted");
+        addTerminalLine(`Pasted ${clipboard.type} as ${destinationRoot}`);
+    } catch (error) {
+        await showNotice(`Could not finish pasting: ${error.message}`, "Paste failed");
+        saveLocalCache();
+        renderFileTree();
+    }
+}
+
+async function deleteExplorerFile(path) {
+    if (!await showConfirm(`Delete ${path}?`, "Delete file", true)) return;
+    try {
+        await apiRequest(API.file, "DELETE", { project_id: projectId, path });
+        delete files[path];
+        modifiedFiles[path] = null;
+        clearTimeout(saveTimers[path]);
+        if (currentFile === path) clearEditor();
+        saveLocalCache();
+        renderFileTree();
+        updateSaveStatus("File deleted");
+        addTerminalLine(`Deleted ${path}`);
+    } catch (error) {
+        await showNotice("Could not delete file: " + error.message, "Delete failed");
+    }
 }
 
 function getFileIconClass(path) {

@@ -760,3 +760,34 @@ body {
 @media (prefers-reduced-motion: reduce) {
     .sliderDialogOverlay, .sliderDialog { transition: none; }
 }
+
+
+/* Explorer right-click context menu */
+.explorerContextMenu {
+    position: fixed;
+    z-index: 10000;
+    min-width: 176px;
+    padding: 5px;
+    border: 1px solid #393942;
+    border-radius: 8px;
+    background: #19191f;
+    box-shadow: 0 12px 35px rgba(0, 0, 0, 0.48);
+}
+.explorerContextMenu button {
+    display: block;
+    width: 100%;
+    padding: 9px 11px;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    color: #e5e5eb;
+    text-align: left;
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+}
+.explorerContextMenu button:hover:not(:disabled) { background: #2a2a32; }
+.explorerContextMenu button:disabled { color: #656570; cursor: not-allowed; }
+.explorerContextMenu button.contextDanger { color: #ff7777; }
+.explorerContextMenu button.contextDanger:hover { background: #382326; }
+.explorerContextDivider { height: 1px; margin: 5px 4px; background: #34343d; }
