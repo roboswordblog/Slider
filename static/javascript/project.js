@@ -2,15 +2,6 @@
 const projectId = window.sliderProjectId;
 const projectName = window.sliderProjectName || "Project";
 
-let files = {};
-let modifiedFiles = {};
-let currentFile = null;
-let saveTimers = {};
-let terminalMode = "terminal";
-let isLoading = true;
-
-const editor = document.getElementById("codeEditor");
-
 const API = {
     files: "/project/files",
     file: "/project/file",
@@ -18,47 +9,39 @@ const API = {
     run: "/project/run"
 };
 
-function cacheKey() {
-    return `slider_project_${projectId}`;
+let files = {};
+let modifiedFiles = {};
+let currentFile = null;
+let saveTimers = {};
+let isLoading = true;
+let terminalMode = "terminal";
+let terminalHistory = [];
+let editor = null;
+
+// ------------------------------
+// DOM HELPERS
+// ------------------------------
+
+function element(id) {
+    return document.getElementById(id);
 }
 
-function saveLocalCache() {
-    localStorage.setItem(cacheKey(), JSON.stringify({
-        files,
-        modifiedFiles
-    }));
+function setText(id, value) {
+    const node = element(id);
+    if (node) node.textContent = value;
 }
 
-function loadLocalCache() {
-    try {
-        const cached = localStorage.getItem(cacheKey());
+function updateSaveStatus(message) {
+    const status =
+        element("saveStatus") ||
+        document.querySelector(".saveStatus");
 
-        if (!cached) return;
-
-        const data = JSON.parse(cached);
-
-        if (data.files && typeof data.files === "object") {
-            files = {
-                ...files,
-                ...data.files
-            };
-        }
-
-        if (data.modifiedFiles && typeof data.modifiedFiles === "object") {
-            modifiedFiles = data.modifiedFiles;
-
-            Object.keys(modifiedFiles).forEach(path => {
-                if (modifiedFiles[path] === null) {
-                    delete files[path];
-                } else {
-                    files[path] = modifiedFiles[path];
-                }
-            });
-        }
-    } catch (error) {
-        console.error("Could not load local project cache:", error);
-    }
+    if (status) status.textContent = message;
 }
+
+// ------------------------------
+// API
+// ------------------------------
 
 async function apiRequest(url, method = "GET", data = null) {
     const options = {
@@ -74,56 +57,127 @@ async function apiRequest(url, method = "GET", data = null) {
 
     const response = await fetch(url, options);
 
-    let result = {};
+    let result;
 
     try {
         result = await response.json();
     } catch {
-        throw new Error("The server returned an invalid response.");
+        throw new Error(
+            `Server returned an invalid response (${response.status}).`
+        );
     }
 
     if (!response.ok) {
-        throw new Error(result.message || `Request failed (${response.status})`);
+        throw new Error(
+            result.message || `Request failed (${response.status})`
+        );
     }
 
     return result;
 }
 
-/* Project loading */
+// ------------------------------
+// LOCAL CACHE
+// ------------------------------
+
+function cacheKey() {
+    return `slider_project_${projectId}`;
+}
+
+function saveLocalCache() {
+    if (!projectId) return;
+
+    try {
+        localStorage.setItem(cacheKey(), JSON.stringify({
+            files,
+            modifiedFiles
+        }));
+    } catch (error) {
+        console.error("Could not save project cache:", error);
+    }
+}
+
+function loadLocalCache() {
+    if (!projectId) return;
+
+    try {
+        const cached = localStorage.getItem(cacheKey());
+
+        if (!cached) return;
+
+        const data = JSON.parse(cached);
+
+        if (
+            data.files &&
+            typeof data.files === "object"
+        ) {
+            files = {
+                ...files,
+                ...data.files
+            };
+        }
+
+        if (
+            data.modifiedFiles &&
+            typeof data.modifiedFiles === "object"
+        ) {
+            modifiedFiles = data.modifiedFiles;
+
+            Object.entries(modifiedFiles).forEach(([path, content]) => {
+                if (content === null) {
+                    delete files[path];
+                } else {
+                    files[path] = content;
+                }
+            });
+        }
+    } catch (error) {
+        console.error("Could not load project cache:", error);
+    }
+}
+
+// ------------------------------
+// PROJECT LOADING
+// ------------------------------
+
 async function loadProject() {
+    if (!projectId) {
+        updateSaveStatus("Missing project ID");
+        addTerminalLine("Error: Project ID was not provided.");
+        return;
+    }
+
     updateSaveStatus("Loading project...");
+
+    setText("projectTitle", projectName);
+    setText("fileProjectName", projectName.toUpperCase());
 
     try {
         const result = await apiRequest(
             `${API.files}?project_id=${encodeURIComponent(projectId)}`
         );
 
-        if (!result.files || typeof result.files !== "object") {
-            throw new Error("Invalid project files response.");
+        if (
+            !result.files ||
+            typeof result.files !== "object" ||
+            Array.isArray(result.files)
+        ) {
+            throw new Error("Invalid files response from server.");
         }
 
         files = result.files;
         modifiedFiles = {};
-        currentFile = null;
 
         loadLocalCache();
 
-        document.getElementById("projectTitle").textContent = projectName;
-        document.getElementById("fileProjectName").textContent =
-            projectName.toUpperCase();
+        renderFilesPanel();
 
-        renderFileTree();
-
-        const firstFile = Object.keys(files)[0];
+        const firstFile = Object.keys(files).sort()[0];
 
         if (firstFile) {
             openFile(firstFile);
         } else {
-            editor.value = "";
-            editor.disabled = true;
-
-            document.getElementById("activeFileName").textContent =
-                "No file selected";
+            clearEditor();
         }
 
         updateSaveStatus("Connected");
@@ -132,16 +186,68 @@ async function loadProject() {
     } catch (error) {
         console.error("Project loading failed:", error);
 
-        updateSaveStatus("Loading failed");
-        addTerminalLine("Server connection failed: " + error.message);
+        // Try to restore locally cached project data.
+        files = {};
+        modifiedFiles = {};
+
+        loadLocalCache();
+
+        renderFilesPanel();
+
+        const firstFile = Object.keys(files).sort()[0];
+
+        if (firstFile) {
+            openFile(firstFile);
+            updateSaveStatus("Offline - cached files");
+        } else {
+            clearEditor();
+            updateSaveStatus("Loading failed");
+        }
+
+        addTerminalLine("Project loading failed: " + error.message);
+
+    } finally {
+        isLoading = false;
+        updateLineNumbers();
+    }
+}
+
+// ------------------------------
+// FILE EXPLORER
+// ------------------------------
+
+function renderFilesPanel() {
+    const filesBar = element("filesBar");
+
+    if (!filesBar) {
+        console.error("Missing #filesBar element.");
+        return;
     }
 
-    isLoading = false;
+    filesBar.style.display = "block";
+
+    filesBar.innerHTML = `
+        <div class="panelHeader">
+            <h3>Files</h3>
+
+            <button
+                type="button"
+                onclick="createFile()"
+                title="Create file"
+            >+</button>
+        </div>
+
+        <div id="fileTree"></div>
+    `;
+
+    renderFileTree();
 }
-/* File explorer */
 
 function renderFileTree() {
-    const fileTree = document.getElementById("fileTree");
+    const fileTree = element("fileTree");
+
+    if (!fileTree) return;
+
     fileTree.innerHTML = "";
 
     const paths = Object.keys(files).sort();
@@ -155,6 +261,8 @@ function renderFileTree() {
 
     paths.forEach(path => {
         const button = document.createElement("button");
+
+        button.type = "button";
         button.className = "fileItem";
 
         if (path === currentFile) {
@@ -166,80 +274,157 @@ function renderFileTree() {
         icon.textContent = getFileIconText(path);
 
         const name = document.createElement("span");
+        name.className = "fileName";
         name.textContent = path;
 
         button.appendChild(icon);
         button.appendChild(name);
 
-        button.onclick = () => openFile(path);
+        button.addEventListener("click", () => {
+            openFile(path);
+        });
 
         fileTree.appendChild(button);
     });
 }
 
 function getFileIconClass(path) {
-    if (path.endsWith(".py")) return "pythonIcon";
-    if (path.endsWith(".js")) return "javascriptIcon";
-    if (path.endsWith(".html")) return "htmlIcon";
-    if (path.endsWith(".css")) return "cssIcon";
-    if (path.endsWith(".md")) return "markdownIcon";
+    const extension = path.split(".").pop().toLowerCase();
 
-    return "defaultIcon";
+    const icons = {
+        py: "pythonIcon",
+        js: "javascriptIcon",
+        html: "htmlIcon",
+        css: "cssIcon",
+        md: "markdownIcon",
+        json: "jsonIcon",
+        txt: "textIcon"
+    };
+
+    return icons[extension] || "defaultIcon";
 }
 
 function getFileIconText(path) {
-    if (path.endsWith(".py")) return "Py";
-    if (path.endsWith(".js")) return "JS";
-    if (path.endsWith(".html")) return "H";
-    if (path.endsWith(".css")) return "C";
-    if (path.endsWith(".md")) return "M";
+    const extension = path.split(".").pop().toLowerCase();
 
-    return "F";
+    const icons = {
+        py: "Py",
+        js: "JS",
+        html: "H",
+        css: "C",
+        md: "M",
+        json: "{}",
+        txt: "T"
+    };
+
+    return icons[extension] || "F";
 }
 
-/* Opening and editing files */
+// ------------------------------
+// EDITOR
+// ------------------------------
 
-async function openFile(path) {
-    if (!(path in files)) return;
+function clearEditor() {
+    currentFile = null;
+
+    if (editor) {
+        editor.value = "";
+        editor.disabled = true;
+    }
+
+    setText("activeFileName", "No file selected");
+    setText("editorBreadcrumb", "No file selected");
+
+    const icon = element("activeFileIcon");
+
+    if (icon) {
+        icon.className = "fileIcon defaultIcon";
+        icon.textContent = "F";
+    }
+
+    updateLineNumbers();
+    renderFileTree();
+}
+
+function openFile(path) {
+    if (!Object.prototype.hasOwnProperty.call(files, path)) {
+        return;
+    }
+
+    if (!editor) return;
 
     currentFile = path;
 
     editor.disabled = false;
     editor.value = files[path];
 
-    document.getElementById("activeFileName").textContent = path;
-    document.getElementById("editorBreadcrumb").textContent = path;
+    setText("activeFileName", path);
+    setText("editorBreadcrumb", path);
 
-    const icon = document.getElementById("activeFileIcon");
-    icon.className = "fileIcon " + getFileIconClass(path);
-    icon.textContent = getFileIconText(path);
+    const icon = element("activeFileIcon");
+
+    if (icon) {
+        icon.className = "fileIcon " + getFileIconClass(path);
+        icon.textContent = getFileIconText(path);
+    }
 
     renderFileTree();
     updateLineNumbers();
+
+    editor.focus();
 }
 
 function editorChanged() {
-    if (!currentFile || isLoading) return;
+    if (!currentFile || isLoading || !editor) return;
 
-    files[currentFile] = editor.value;
+    const path = currentFile;
+    const content = editor.value;
 
-    // Mark this file as changed since the last commit.
-    modifiedFiles[currentFile] = editor.value;
+    files[path] = content;
+    modifiedFiles[path] = content;
 
     saveLocalCache();
     updateLineNumbers();
     updateSaveStatus("Unsaved changes");
 
-    // Debounced server save.
-    clearTimeout(saveTimers[currentFile]);
+    clearTimeout(saveTimers[path]);
 
-    saveTimers[currentFile] = setTimeout(() => {
-        saveFileToServer(currentFile);
+    saveTimers[path] = setTimeout(() => {
+        saveFileToServer(path);
     }, 1000);
 }
 
+function updateLineNumbers() {
+    const lineNumbers = element("lineNumbers");
+
+    if (!lineNumbers || !editor) return;
+
+    const lineCount = editor.value.split("\n").length;
+
+    lineNumbers.textContent = Array.from(
+        { length: lineCount },
+        (_, index) => index + 1
+    ).join("\n");
+
+    syncEditorScroll();
+}
+
+function syncEditorScroll() {
+    const lineNumbers = element("lineNumbers");
+
+    if (!lineNumbers || !editor) return;
+
+    lineNumbers.scrollTop = editor.scrollTop;
+}
+
+// ------------------------------
+// SAVING
+// ------------------------------
+
 async function saveFileToServer(path) {
-    if (!(path in files)) return;
+    if (!Object.prototype.hasOwnProperty.call(files, path)) {
+        return;
+    }
 
     const content = files[path];
 
@@ -250,15 +435,15 @@ async function saveFileToServer(path) {
             content
         });
 
-        // Do not clear modifiedFiles here.
-        // A file remains modified until it is committed.
-
         updateSaveStatus("Changes synced");
 
     } catch (error) {
-        console.error(error);
+        console.error("File save failed:", error);
+
         updateSaveStatus("Offline - changes cached");
-        addTerminalLine("Could not sync " + path + ": " + error.message);
+        addTerminalLine(
+            `Could not sync ${path}: ${error.message}`
+        );
     }
 }
 
@@ -269,25 +454,20 @@ function saveCurrentFile() {
     saveFileToServer(currentFile);
 }
 
-function updateLineNumbers() {
-    const lines = editor.value.split("\n").length;
-
-    document.getElementById("lineNumbers").textContent =
-        Array.from({ length: lines }, (_, index) => index + 1).join("\n");
-}
-
-function syncEditorScroll() {
-    document.getElementById("lineNumbers").scrollTop = editor.scrollTop;
-}
-
-/* Creating files */
+// ------------------------------
+// CREATE FILES
+// ------------------------------
 
 async function createFile() {
     const path = prompt("Enter the file path:");
 
     if (!path) return;
 
-    if (files[path] !== undefined) {
+    const cleanPath = path.trim();
+
+    if (!cleanPath) return;
+
+    if (Object.prototype.hasOwnProperty.call(files, cleanPath)) {
         alert("That file already exists.");
         return;
     }
@@ -295,18 +475,20 @@ async function createFile() {
     try {
         await apiRequest(API.file, "POST", {
             project_id: projectId,
-            path,
+            path: cleanPath,
             content: ""
         });
 
-        files[path] = "";
-        modifiedFiles[path] = "";
+        files[cleanPath] = "";
+        modifiedFiles[cleanPath] = "";
 
         saveLocalCache();
+
         renderFileTree();
-        openFile(path);
+        openFile(cleanPath);
 
         updateSaveStatus("File created");
+        addTerminalLine(`Created ${cleanPath}`);
 
     } catch (error) {
         alert("Could not create file: " + error.message);
@@ -314,10 +496,12 @@ async function createFile() {
 }
 
 function createFolder() {
-    alert("Folder creation will be added when the backend supports directories.");
+    alert("Folder creation is not supported by the current backend.");
 }
 
-/* Deleting files */
+// ------------------------------
+// DELETE FILES
+// ------------------------------
 
 async function deleteCurrentFile() {
     if (!currentFile) return;
@@ -333,32 +517,26 @@ async function deleteCurrentFile() {
         });
 
         delete files[path];
-
-        // null represents a deleted file in the commit payload.
         modifiedFiles[path] = null;
+
+        clearTimeout(saveTimers[path]);
 
         saveLocalCache();
 
-        currentFile = null;
-        editor.value = "";
-        editor.disabled = true;
-
-        document.getElementById("activeFileName").textContent =
-            "No file selected";
-
-        document.getElementById("editorBreadcrumb").textContent =
-            "No file selected";
-
+        clearEditor();
         renderFileTree();
-        updateLineNumbers();
+
         updateSaveStatus("File deleted");
+        addTerminalLine(`Deleted ${path}`);
 
     } catch (error) {
         alert("Could not delete file: " + error.message);
     }
 }
 
-/* Commit system */
+// ------------------------------
+// COMMITS
+// ------------------------------
 
 async function commitProject() {
     const paths = Object.keys(modifiedFiles);
@@ -379,14 +557,15 @@ async function commitProject() {
 
     const commitButton = document.querySelector(".commitButton");
 
-    commitButton.disabled = true;
-    commitButton.textContent = "Committing...";
+    if (commitButton) {
+        commitButton.disabled = true;
+        commitButton.textContent = "Committing...";
+    }
 
     try {
-        // Wait for pending editor debounce timers.
         Object.values(saveTimers).forEach(clearTimeout);
+        saveTimers = {};
 
-        // Commit sends the entire set of changes together.
         const result = await apiRequest(API.commit, "POST", {
             project_id: projectId,
             message: message.trim(),
@@ -399,7 +578,7 @@ async function commitProject() {
 
         updateSaveStatus("All changes committed");
 
-        addTerminalLine("Commit successful: " + message);
+        addTerminalLine("Commit successful: " + message.trim());
 
         if (result.commit_id) {
             addTerminalLine("Commit ID: " + result.commit_id);
@@ -408,77 +587,102 @@ async function commitProject() {
         alert("Project committed successfully.");
 
     } catch (error) {
-        console.error(error);
+        console.error("Commit failed:", error);
 
         updateSaveStatus("Commit failed");
-
         alert("Could not commit project: " + error.message);
 
     } finally {
-        commitButton.disabled = false;
-        commitButton.textContent = "Commit";
+        if (commitButton) {
+            commitButton.disabled = false;
+            commitButton.textContent = "Commit";
+        }
     }
 }
 
-/* Running project */
+// ------------------------------
+// RUN PROJECT
+// ------------------------------
 
 async function runCode() {
-    const output = document.getElementById("outputContent");
+    const output = element("outputContent");
 
-    output.innerHTML = `
-        <div class="outputPlaceholder">
-            <h3>Starting project...</h3>
-            <p>Waiting for the project environment.</p>
-        </div>
-    `;
+    if (output) {
+        output.innerHTML = `
+            <div class="outputPlaceholder">
+                <h3>Starting project...</h3>
+                <p>Waiting for the project environment.</p>
+            </div>
+        `;
+    }
 
     addTerminalLine("Run requested.");
 
     try {
+        // Save the currently open file before requesting a run.
+        if (currentFile) {
+            clearTimeout(saveTimers[currentFile]);
+            await saveFileToServer(currentFile);
+        }
+
         const result = await apiRequest(API.run, "POST", {
             project_id: projectId
         });
 
-        output.innerHTML = "";
+        if (output) {
+            output.innerHTML = "";
 
-        const pre = document.createElement("pre");
-        pre.className = "runOutput";
-        pre.textContent = result.output || "Project started.";
+            const pre = document.createElement("pre");
+            pre.className = "runOutput";
+            pre.textContent = result.output || "Project started.";
 
-        output.appendChild(pre);
+            output.appendChild(pre);
+        }
 
         addTerminalLine("Run request completed.");
 
     } catch (error) {
-        output.innerHTML = "";
+        if (output) {
+            output.innerHTML = "";
 
-        const pre = document.createElement("pre");
-        pre.className = "runOutput errorOutput";
-        pre.textContent = error.message;
+            const pre = document.createElement("pre");
+            pre.className = "runOutput errorOutput";
+            pre.textContent = error.message;
 
-        output.appendChild(pre);
+            output.appendChild(pre);
+        }
 
         addTerminalLine("Run failed: " + error.message);
     }
 }
 
-/* Navigation */
+// ------------------------------
+// NAVIGATION
+// ------------------------------
 
 function setActiveNavigation(buttonId) {
     document.querySelectorAll(".navButton").forEach(button => {
         button.classList.remove("active");
     });
 
-    document.getElementById(buttonId).classList.add("active");
+    const button = element(buttonId);
+
+    if (button) {
+        button.classList.add("active");
+    }
 }
 
 function filesOpen() {
     setActiveNavigation("filesButton");
-    document.getElementById("filesBar").style.display = "block";
+    renderFilesPanel();
 }
 
 function showWorkspaceMessage(title, description) {
-    const filesBar = document.getElementById("filesBar");
+    const filesBar = element("filesBar");
+
+    if (!filesBar) return;
+
+    filesBar.style.display = "block";
 
     filesBar.innerHTML = `
         <div class="panelHeader">
@@ -494,7 +698,11 @@ function showWorkspaceMessage(title, description) {
 
 function agent() {
     setActiveNavigation("agentButton");
-    showWorkspaceMessage("Agent", "Your development agent will appear here.");
+
+    showWorkspaceMessage(
+        "Agent",
+        "Your development agent will appear here."
+    );
 }
 
 function projectDesc() {
@@ -515,10 +723,16 @@ function friendsTab() {
     );
 }
 
-/* Terminal */
+// ------------------------------
+// TERMINAL
+// ------------------------------
 
 function addTerminalLine(message) {
-    const terminal = document.getElementById("terminalContent");
+    terminalHistory.push(String(message));
+
+    const terminal = element("terminalContent");
+
+    if (!terminal || terminalMode !== "terminal") return;
 
     const line = document.createElement("div");
     line.className = "terminalLine";
@@ -528,7 +742,7 @@ function addTerminalLine(message) {
     prompt.textContent = "slider $";
 
     const text = document.createElement("span");
-    text.textContent = message;
+    text.textContent = String(message);
 
     line.appendChild(prompt);
     line.appendChild(text);
@@ -538,11 +752,21 @@ function addTerminalLine(message) {
 }
 
 function clearTerminal() {
-    document.getElementById("terminalContent").innerHTML = "";
+    terminalHistory = [];
+
+    const terminal = element("terminalContent");
+
+    if (terminal) {
+        terminal.innerHTML = "";
+    }
 }
 
 function clearOutput() {
-    document.getElementById("outputContent").innerHTML = `
+    const output = element("outputContent");
+
+    if (!output) return;
+
+    output.innerHTML = `
         <div class="outputPlaceholder">
             <div class="outputPlaceholderIcon">▶</div>
             <h3>Nothing running</h3>
@@ -558,7 +782,34 @@ function showTerminal() {
         tab.classList.remove("active");
     });
 
-    document.querySelectorAll(".terminalTab")[0].classList.add("active");
+    const tab = document.querySelectorAll(".terminalTab")[0];
+
+    if (tab) tab.classList.add("active");
+
+    const terminal = element("terminalContent");
+
+    if (!terminal) return;
+
+    terminal.innerHTML = "";
+
+    terminalHistory.forEach(message => {
+        const line = document.createElement("div");
+        line.className = "terminalLine";
+
+        const prompt = document.createElement("span");
+        prompt.className = "terminalPrompt";
+        prompt.textContent = "slider $";
+
+        const text = document.createElement("span");
+        text.textContent = message;
+
+        line.appendChild(prompt);
+        line.appendChild(text);
+
+        terminal.appendChild(line);
+    });
+
+    terminal.scrollTop = terminal.scrollHeight;
 }
 
 function showProblems() {
@@ -568,34 +819,65 @@ function showProblems() {
         tab.classList.remove("active");
     });
 
-    document.querySelectorAll(".terminalTab")[1].classList.add("active");
+    const tab = document.querySelectorAll(".terminalTab")[1];
 
-    document.getElementById("terminalContent").innerHTML = `
+    if (tab) tab.classList.add("active");
+
+    const terminal = element("terminalContent");
+
+    if (!terminal) return;
+
+    terminal.innerHTML = `
         <div class="terminalLine">
             <span>No problems detected.</span>
         </div>
     `;
 }
 
-/* Editor keyboard shortcuts */
+// ------------------------------
+// EDITOR EVENTS
+// ------------------------------
 
-editor.addEventListener("keydown", event => {
-    if (event.key === "Tab") {
-        event.preventDefault();
+function setupEditor() {
+    editor = element("codeEditor");
 
-        const start = editor.selectionStart;
-        const end = editor.selectionEnd;
-
-        editor.setRangeText("    ", start, end, "end");
-        editorChanged();
+    if (!editor) {
+        console.error("Missing #codeEditor element.");
+        return;
     }
 
-    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
-        event.preventDefault();
-        saveCurrentFile();
-    }
-});
+    editor.addEventListener("input", editorChanged);
 
-window.addEventListener("DOMContentLoaded", () => {
+    editor.addEventListener("scroll", syncEditorScroll);
+
+    editor.addEventListener("keydown", event => {
+        if (event.key === "Tab") {
+            event.preventDefault();
+
+            const start = editor.selectionStart;
+            const end = editor.selectionEnd;
+
+            editor.setRangeText("    ", start, end, "end");
+
+            editorChanged();
+        }
+
+        if (
+            (event.metaKey || event.ctrlKey) &&
+            event.key.toLowerCase() === "s"
+        ) {
+            event.preventDefault();
+            saveCurrentFile();
+        }
+    });
+}
+
+// ------------------------------
+// INITIALIZATION
+// ------------------------------
+
+document.addEventListener("DOMContentLoaded", () => {
+    setupEditor();
+
     loadProject();
 });
