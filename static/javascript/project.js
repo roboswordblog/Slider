@@ -90,7 +90,6 @@ async function apiRequest(url, method = "GET", data = null) {
 }
 
 /* Project loading */
-
 async function loadProject() {
     updateSaveStatus("Loading project...");
 
@@ -104,8 +103,9 @@ async function loadProject() {
         }
 
         files = result.files;
+        modifiedFiles = {};
+        currentFile = null;
 
-        // Restore locally modified files over the server copy.
         loadLocalCache();
 
         document.getElementById("projectTitle").textContent = projectName;
@@ -118,38 +118,26 @@ async function loadProject() {
 
         if (firstFile) {
             openFile(firstFile);
+        } else {
+            editor.value = "";
+            editor.disabled = true;
+
+            document.getElementById("activeFileName").textContent =
+                "No file selected";
         }
 
-        updateSaveStatus(
-            Object.keys(modifiedFiles).length
-                ? "Local changes restored"
-                : "Connected"
-        );
-
+        updateSaveStatus("Connected");
         addTerminalLine("Project loaded.");
 
     } catch (error) {
-        console.error(error);
+        console.error("Project loading failed:", error);
 
-        // Try to recover from the browser cache if Flask is unavailable.
-        loadLocalCache();
-
-        renderFileTree();
-
-        const firstFile = Object.keys(files)[0];
-
-        if (firstFile) {
-            openFile(firstFile);
-        }
-
-        updateSaveStatus("Offline - local cache");
-
+        updateSaveStatus("Loading failed");
         addTerminalLine("Server connection failed: " + error.message);
     }
 
     isLoading = false;
 }
-
 /* File explorer */
 
 function renderFileTree() {
