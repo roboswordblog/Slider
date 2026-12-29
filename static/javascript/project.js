@@ -31,6 +31,101 @@ function setText(id, value) {
     if (node) node.textContent = value;
 }
 
+
+// ------------------------------
+// CENTERED DIALOGS
+// ------------------------------
+
+function showDialog({
+    title = "Slider",
+    message = "",
+    type = "notice",
+    placeholder = "",
+    defaultValue = "",
+    confirmText = "Continue",
+    danger = false
+} = {}) {
+    return new Promise(resolve => {
+        const existing = element("sliderDialogOverlay");
+        if (existing) existing.remove();
+
+        const overlay = document.createElement("div");
+        overlay.id = "sliderDialogOverlay";
+        overlay.className = "sliderDialogOverlay";
+
+        const dialog = document.createElement("div");
+        dialog.className = "sliderDialog";
+        dialog.setAttribute("role", "dialog");
+        dialog.setAttribute("aria-modal", "true");
+
+        const heading = document.createElement("h2");
+        heading.textContent = title;
+        const body = document.createElement("p");
+        body.textContent = message;
+        dialog.append(heading, body);
+
+        let input = null;
+        if (type === "prompt") {
+            input = document.createElement("input");
+            input.className = "sliderDialogInput";
+            input.type = "text";
+            input.placeholder = placeholder;
+            input.value = defaultValue;
+            dialog.appendChild(input);
+        }
+
+        const actions = document.createElement("div");
+        actions.className = "sliderDialogActions";
+        const cancel = document.createElement("button");
+        cancel.type = "button";
+        cancel.className = "sliderDialogCancel";
+        cancel.textContent = type === "notice" ? "Close" : "Cancel";
+        const confirm = document.createElement("button");
+        confirm.type = "button";
+        confirm.className = danger ? "sliderDialogConfirm danger" : "sliderDialogConfirm";
+        confirm.textContent = type === "notice" ? "OK" : confirmText;
+        actions.append(cancel, confirm);
+        dialog.appendChild(actions);
+        overlay.appendChild(dialog);
+        document.body.appendChild(overlay);
+
+        let closed = false;
+        const close = value => {
+            if (closed) return;
+            closed = true;
+            document.removeEventListener("keydown", onKeyDown);
+            overlay.classList.remove("visible");
+            setTimeout(() => overlay.remove(), 160);
+            resolve(value);
+        };
+        const submit = () => close(type === "prompt" ? input.value : type === "confirm" ? true : true);
+        const onKeyDown = event => {
+            if (event.key === "Escape") close(type === "notice" ? true : null);
+            if (event.key === "Enter" && type === "prompt") submit();
+        };
+        cancel.addEventListener("click", () => close(type === "notice" ? true : null));
+        confirm.addEventListener("click", submit);
+        overlay.addEventListener("click", event => {
+            if (event.target === overlay) close(type === "notice" ? true : null);
+        });
+        document.addEventListener("keydown", onKeyDown);
+        requestAnimationFrame(() => overlay.classList.add("visible"));
+        if (input) input.focus(); else confirm.focus();
+    });
+}
+
+function showNotice(message, title = "Slider") {
+    return showDialog({ title, message, type: "notice", confirmText: "OK" });
+}
+
+function showPrompt(message, title = "Slider", placeholder = "", defaultValue = "") {
+    return showDialog({ title, message, type: "prompt", placeholder, defaultValue, confirmText: "Continue" });
+}
+
+function showConfirm(message, title = "Are you sure?", danger = false) {
+    return showDialog({ title, message, type: "confirm", confirmText: danger ? "Delete" : "Continue", danger });
+}
+
 function updateSaveStatus(message) {
     const status =
         element("saveStatus") ||
@@ -172,7 +267,7 @@ async function loadProject() {
 
         renderFilesPanel();
 
-        const firstFile = Object.keys(files).sort()[0];
+        const firstFile = getVisibleFiles()[0];
 
         if (firstFile) {
             openFile(firstFile);
@@ -194,7 +289,7 @@ async function loadProject() {
 
         renderFilesPanel();
 
-        const firstFile = Object.keys(files).sort()[0];
+        const firstFile = getVisibleFiles()[0];
 
         if (firstFile) {
             openFile(firstFile);
@@ -216,107 +311,157 @@ async function loadProject() {
 // FILE EXPLORER
 // ------------------------------
 
+const collapsedFolders = new Set();
+const FOLDER_MARKER = ".slider-folder";
+
+function normalizePath(path) {
+    return String(path).replace(/\\/g, "/").split("/")
+        .filter(part => part && part !== "." && part !== "..")
+        .join("/");
+}
+
+function isFolderMarker(path) {
+    return path.split("/").pop() === FOLDER_MARKER;
+}
+
+function getFolderPaths() {
+    const folders = new Set();
+    Object.keys(files).forEach(path => {
+        const parts = path.split("/");
+        for (let i = 1; i < parts.length; i++) folders.add(parts.slice(0, i).join("/"));
+        if (isFolderMarker(path)) folders.add(parts.slice(0, -1).join("/"));
+    });
+    return folders;
+}
+
+function getVisibleFiles() {
+    return Object.keys(files).filter(path => !isFolderMarker(path)).sort();
+}
+
 function renderFilesPanel() {
     const filesBar = element("filesBar");
-
     if (!filesBar) {
         console.error("Missing #filesBar element.");
         return;
     }
 
     filesBar.style.display = "block";
-
     filesBar.innerHTML = `
         <div class="panelHeader">
-            <h3>Files</h3>
-
-            <button
-                type="button"
-                onclick="createFile()"
-                title="Create file"
-            >+</button>
+            <h3>Explorer</h3>
+            <div class="panelActions">
+                <button type="button" id="newFileButton" title="New file">＋</button>
+                <button type="button" id="newFolderButton" title="New folder">▱</button>
+            </div>
         </div>
-
-        <div id="fileTree"></div>
+        <div class="projectFiles">
+            <div class="fileProjectName" id="fileProjectName"></div>
+            <div id="fileTree"></div>
+        </div>
     `;
-
+    setText("fileProjectName", projectName.toUpperCase());
+    element("newFileButton").addEventListener("click", createFile);
+    element("newFolderButton").addEventListener("click", createFolder);
     renderFileTree();
 }
 
 function renderFileTree() {
     const fileTree = element("fileTree");
-
     if (!fileTree) return;
-
     fileTree.innerHTML = "";
 
+    const root = { folders: new Map(), files: [] };
     const paths = Object.keys(files).sort();
 
+    paths.forEach(path => {
+        const parts = path.split("/");
+        let node = root;
+        for (let i = 0; i < parts.length - 1; i++) {
+            const folderPath = parts.slice(0, i + 1).join("/");
+            if (!node.folders.has(parts[i])) {
+                node.folders.set(parts[i], { name: parts[i], path: folderPath, folders: new Map(), files: [] });
+            }
+            node = node.folders.get(parts[i]);
+        }
+        if (parts[parts.length - 1] === FOLDER_MARKER) return;
+        node.files.push({ name: parts[parts.length - 1], path });
+    });
+
     if (paths.length === 0) {
-        fileTree.innerHTML = `
-            <p class="noFiles">No files yet.</p>
-        `;
+        fileTree.innerHTML = '<p class="noFiles">No files yet. Create a file or folder.</p>';
         return;
     }
 
-    paths.forEach(path => {
-        const button = document.createElement("button");
+    function renderDirectory(node, parent) {
+        [...node.folders.values()].sort((a, b) => a.name.localeCompare(b.name)).forEach(folder => {
+            const row = document.createElement("div");
+            row.className = "folderItem";
+            const folderButton = document.createElement("button");
+            folderButton.type = "button";
+            folderButton.className = "folderButton";
+            const arrow = document.createElement("span");
+            arrow.className = "folderArrow";
+            arrow.textContent = collapsedFolders.has(folder.path) ? "▸" : "▾";
+            const icon = document.createElement("span");
+            icon.className = "folderIcon";
+            icon.textContent = "▰";
+            const name = document.createElement("span");
+            name.className = "folderName";
+            name.textContent = folder.name;
+            folderButton.append(arrow, icon, name);
+            folderButton.addEventListener("click", () => {
+                if (collapsedFolders.has(folder.path)) collapsedFolders.delete(folder.path);
+                else collapsedFolders.add(folder.path);
+                renderFileTree();
+            });
+            const deleteButton = document.createElement("button");
+            deleteButton.type = "button";
+            deleteButton.className = "folderDeleteButton";
+            deleteButton.textContent = "×";
+            deleteButton.title = "Delete folder";
+            deleteButton.addEventListener("click", event => {
+                event.stopPropagation();
+                deleteFolder(folder.path);
+            });
+            row.append(folderButton, deleteButton);
+            parent.appendChild(row);
 
-        button.type = "button";
-        button.className = "fileItem";
-
-        if (path === currentFile) {
-            button.classList.add("selected");
-        }
-
-        const icon = document.createElement("span");
-        icon.className = "fileIcon " + getFileIconClass(path);
-        icon.textContent = getFileIconText(path);
-
-        const name = document.createElement("span");
-        name.className = "fileName";
-        name.textContent = path;
-
-        button.appendChild(icon);
-        button.appendChild(name);
-
-        button.addEventListener("click", () => {
-            openFile(path);
+            if (!collapsedFolders.has(folder.path)) {
+                const children = document.createElement("div");
+                children.className = "folderChildren";
+                parent.appendChild(children);
+                renderDirectory(folder, children);
+            }
         });
 
-        fileTree.appendChild(button);
-    });
+        node.files.sort((a, b) => a.name.localeCompare(b.name)).forEach(file => {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "fileItem";
+            if (file.path === currentFile) button.classList.add("selected");
+            const icon = document.createElement("span");
+            icon.className = "fileIcon " + getFileIconClass(file.path);
+            icon.textContent = getFileIconText(file.path);
+            const name = document.createElement("span");
+            name.className = "fileName";
+            name.textContent = file.name;
+            button.append(icon, name);
+            button.addEventListener("click", () => openFile(file.path));
+            parent.appendChild(button);
+        });
+    }
+    renderDirectory(root, fileTree);
 }
 
 function getFileIconClass(path) {
     const extension = path.split(".").pop().toLowerCase();
-
-    const icons = {
-        py: "pythonIcon",
-        js: "javascriptIcon",
-        html: "htmlIcon",
-        css: "cssIcon",
-        md: "markdownIcon",
-        json: "jsonIcon",
-        txt: "textIcon"
-    };
-
+    const icons = { py: "pythonIcon", js: "javascriptIcon", html: "htmlIcon", css: "cssIcon", md: "markdownIcon", json: "jsonIcon", txt: "textIcon" };
     return icons[extension] || "defaultIcon";
 }
 
 function getFileIconText(path) {
     const extension = path.split(".").pop().toLowerCase();
-
-    const icons = {
-        py: "Py",
-        js: "JS",
-        html: "H",
-        css: "C",
-        md: "M",
-        json: "{}",
-        txt: "T"
-    };
-
+    const icons = { py: "Py", js: "JS", html: "H", css: "C", md: "M", json: "{}", txt: "T" };
     return icons[extension] || "F";
 }
 
@@ -455,82 +600,97 @@ function saveCurrentFile() {
 }
 
 // ------------------------------
-// CREATE FILES
+// CREATE FILES AND FOLDERS
 // ------------------------------
 
 async function createFile() {
-    const path = prompt("Enter the file path:");
-
-    if (!path) return;
-
-    const cleanPath = path.trim();
-
-    if (!cleanPath) return;
-
+    const path = await showPrompt("Enter a file path. Use / to create it inside a folder.", "New file", "example.py");
+    if (path === null) return;
+    const cleanPath = normalizePath(path.trim());
+    if (!cleanPath || isFolderMarker(cleanPath)) return;
     if (Object.prototype.hasOwnProperty.call(files, cleanPath)) {
-        alert("That file already exists.");
+        await showNotice("That file already exists.");
         return;
     }
-
     try {
-        await apiRequest(API.file, "POST", {
-            project_id: projectId,
-            path: cleanPath,
-            content: ""
-        });
-
+        await apiRequest(API.file, "POST", { project_id: projectId, path: cleanPath, content: "" });
         files[cleanPath] = "";
         modifiedFiles[cleanPath] = "";
-
         saveLocalCache();
-
         renderFileTree();
         openFile(cleanPath);
-
         updateSaveStatus("File created");
         addTerminalLine(`Created ${cleanPath}`);
-
     } catch (error) {
-        alert("Could not create file: " + error.message);
+        await showNotice("Could not create file: " + error.message, "File creation failed");
     }
 }
 
-function createFolder() {
-    alert("Folder creation is not supported by the current backend.");
+async function createFolder() {
+    const path = await showPrompt("Enter the folder path. Use / to create nested folders.", "New folder", "src/components");
+    if (path === null) return;
+    const cleanPath = normalizePath(path.trim());
+    if (!cleanPath) return;
+    if (getFolderPaths().has(cleanPath)) {
+        await showNotice("That folder already exists.");
+        return;
+    }
+    const markerPath = `${cleanPath}/${FOLDER_MARKER}`;
+    try {
+        await apiRequest(API.file, "POST", { project_id: projectId, path: markerPath, content: "" });
+        files[markerPath] = "";
+        modifiedFiles[markerPath] = "";
+        saveLocalCache();
+        renderFileTree();
+        updateSaveStatus("Folder created");
+        addTerminalLine(`Created folder ${cleanPath}`);
+    } catch (error) {
+        await showNotice("Could not create folder: " + error.message, "Folder creation failed");
+    }
 }
 
 // ------------------------------
-// DELETE FILES
+// DELETE FILES AND FOLDERS
 // ------------------------------
 
 async function deleteCurrentFile() {
     if (!currentFile) return;
-
     const path = currentFile;
-
-    if (!confirm(`Delete ${path}?`)) return;
-
+    if (!await showConfirm(`Delete ${path}?`, "Delete file", true)) return;
     try {
-        await apiRequest(API.file, "DELETE", {
-            project_id: projectId,
-            path
-        });
-
+        await apiRequest(API.file, "DELETE", { project_id: projectId, path });
         delete files[path];
         modifiedFiles[path] = null;
-
         clearTimeout(saveTimers[path]);
-
         saveLocalCache();
-
         clearEditor();
         renderFileTree();
-
         updateSaveStatus("File deleted");
         addTerminalLine(`Deleted ${path}`);
-
     } catch (error) {
-        alert("Could not delete file: " + error.message);
+        await showNotice("Could not delete file: " + error.message, "Delete failed");
+    }
+}
+
+async function deleteFolder(folderPath) {
+    if (!await showConfirm(`Delete the folder "${folderPath}" and everything inside it?`, "Delete folder", true)) return;
+    const paths = Object.keys(files).filter(path => path.startsWith(folderPath + "/"));
+    try {
+        for (const path of paths) {
+            await apiRequest(API.file, "DELETE", { project_id: projectId, path });
+            delete files[path];
+            modifiedFiles[path] = null;
+            clearTimeout(saveTimers[path]);
+        }
+        if (currentFile && currentFile.startsWith(folderPath + "/")) clearEditor();
+        saveLocalCache();
+        renderFileTree();
+        updateSaveStatus("Folder deleted");
+        addTerminalLine(`Deleted folder ${folderPath}`);
+    } catch (error) {
+        saveLocalCache();
+        renderFileTree();
+        await showNotice("Could not completely delete folder: " + error.message, "Delete failed");
     }
 }
 
@@ -540,58 +700,39 @@ async function deleteCurrentFile() {
 
 async function commitProject() {
     const paths = Object.keys(modifiedFiles);
-
     if (paths.length === 0) {
-        alert("There are no changes to commit.");
+        await showNotice("There are no changes to commit.");
         return;
     }
-
-    const message = prompt("Enter a commit message:");
-
+    const message = await showPrompt("Enter a message describing your changes.", "Commit changes", "Update project");
     if (message === null) return;
-
     if (!message.trim()) {
-        alert("A commit message is required.");
+        await showNotice("A commit message is required.");
         return;
     }
-
     const commitButton = document.querySelector(".commitButton");
-
     if (commitButton) {
         commitButton.disabled = true;
         commitButton.textContent = "Committing...";
     }
-
     try {
         Object.values(saveTimers).forEach(clearTimeout);
         saveTimers = {};
-
         const result = await apiRequest(API.commit, "POST", {
             project_id: projectId,
             message: message.trim(),
             files: modifiedFiles
         });
-
         modifiedFiles = {};
-
         saveLocalCache();
-
         updateSaveStatus("All changes committed");
-
         addTerminalLine("Commit successful: " + message.trim());
-
-        if (result.commit_id) {
-            addTerminalLine("Commit ID: " + result.commit_id);
-        }
-
-        alert("Project committed successfully.");
-
+        if (result.commit_id) addTerminalLine("Commit ID: " + result.commit_id);
+        await showNotice("Project committed successfully.");
     } catch (error) {
         console.error("Commit failed:", error);
-
         updateSaveStatus("Commit failed");
-        alert("Could not commit project: " + error.message);
-
+        await showNotice("Could not commit project: " + error.message, "Commit failed");
     } finally {
         if (commitButton) {
             commitButton.disabled = false;
@@ -881,3 +1022,4 @@ document.addEventListener("DOMContentLoaded", () => {
 
     loadProject();
 });
+
