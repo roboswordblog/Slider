@@ -424,8 +424,23 @@ body {
 }
 
 #codeEditorMount .cm-gutters {
+    display: flex;
     min-width: 48px;
     border-right: 1px solid #222228;
+    background: #111115;
+}
+
+#codeEditorMount .cm-lineNumbers {
+    min-width: 48px;
+}
+
+#codeEditorMount .cm-lineNumbers .cm-gutterElement {
+    display: block;
+    min-width: 42px;
+    padding: 0 10px 0 5px;
+    text-align: right;
+    color: #777783;
+    line-height: 1.69;
 }
 
 #codeEditorMount .cm-lineNumbers .cm-gutterElement {
@@ -896,3 +911,48 @@ body {
 .editorSettingsDialog .settingCheck input { accent-color: #f07832; }
 #ide { position: relative; }
 .editorMiniMap { position: absolute; z-index: 2; top: 0; right: 0; bottom: 0; width: 105px; margin: 0; padding: 8px 5px; overflow: hidden; pointer-events: none; opacity: .48; color: #92929e; background: linear-gradient(90deg, transparent, #141419 12%); font: 3px/4px monospace; white-space: pre; }
+
+
+/* CodeMirror 6 gutter: compact, dark, and aligned with the editor text. */
+#codeEditorMount,
+#codeEditorMount .cm-editor,
+#codeEditorMount .cm-scroller {
+    min-width: 0;
+    min-height: 0;
+    box-sizing: border-box;
+}
+
+#codeEditorMount .cm-gutters {
+    width: auto;
+    min-width: 42px;
+    flex: 0 0 auto;
+    background: #111115 !important;
+    border-right: 1px solid #303039 !important;
+}
+
+#codeEditorMount .cm-gutter.cm-lineNumbers {
+    min-width: 42px;
+    background: #111115 !important;
+}
+
+#codeEditorMount .cm-lineNumbers .cm-gutterElement {
+    min-width: 42px;
+    padding: 0 9px 0 5px;
+    color: #858592 !important;
+    text-align: right;
+    font-family: "SFMono-Regular", Consolas, monospace;
+}
+
+#codeEditorMount .cm-activeLineGutter {
+    color: #f07832 !important;
+    background: rgba(240, 120, 50, 0.10) !important;
+}
+
+#codeEditorMount .cm-content {
+    color: #e5e5eb;
+}
+
+/* The legacy textarea gutter is not used by CodeMirror. */
+.editorArea > .lineNumbers {
+    display: none !important;
+}

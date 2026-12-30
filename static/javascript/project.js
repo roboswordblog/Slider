@@ -1473,9 +1473,13 @@ async function setupEditor() {
         return;
     }
 
+    const editorParent = textarea.parentElement;
+
     try {
-        const [core, python, javascript, html, css, json, java, cpp, sql, markdown] = await Promise.all([
+        const [core, state, language, python, javascript, html, css, json, java, cpp, sql, markdown] = await Promise.all([
             import("https://esm.sh/codemirror@6.0.1"),
+            import("https://esm.sh/@codemirror/state@6.5.2"),
+            import("https://esm.sh/@codemirror/language@6.10.8"),
             import("https://esm.sh/@codemirror/lang-python@6.2.1"),
             import("https://esm.sh/@codemirror/lang-javascript@6.2.2"),
             import("https://esm.sh/@codemirror/lang-html@6.4.9"),
@@ -1486,9 +1490,9 @@ async function setupEditor() {
             import("https://esm.sh/@codemirror/lang-sql@6.8.0"),
             import("https://esm.sh/@codemirror/lang-markdown@6.3.2")
         ]);
-        cmModules = { core, python, javascript, html, css, json, java, cpp, sql, markdown };
+        cmModules = { core, state, language, python, javascript, html, css, json, java, cpp, sql, markdown };
 
-        const area = textarea.parentElement;
+        const area = editorParent;
         const lineNumbers = element("lineNumbers");
         if (lineNumbers) lineNumbers.remove();
         textarea.remove();
@@ -1498,10 +1502,11 @@ async function setupEditor() {
         mount.className = "codeEditorMount";
         area.appendChild(mount);
 
-        const { EditorState, EditorView, basicSetup } = core;
-        cmEditableCompartment = new core.Compartment();
-        cmLanguageCompartment = new core.Compartment();
-        cmWrapCompartment = new core.Compartment();
+        const { EditorView, basicSetup } = core;
+        const { EditorState, Compartment } = state;
+        cmEditableCompartment = new Compartment();
+        cmLanguageCompartment = new Compartment();
+        cmWrapCompartment = new Compartment();
         const theme = EditorView.theme({
             "&": { height: "100%", backgroundColor: "transparent", color: "#e5e5eb", fontSize: editorSettings.fontSize + "px" },
             ".cm-scroller": { overflow: "auto", fontFamily: '"SFMono-Regular", Consolas, monospace', lineHeight: "1.69", tabSize: String(editorSettings.tabSize) },
@@ -1519,7 +1524,17 @@ async function setupEditor() {
         cmView = new EditorView({
             state: EditorState.create({
                 doc: "",
-                extensions: [basicSetup, theme, cmEditableCompartment.of(EditorView.editable.of(false)), cmLanguageCompartment.of([]), cmWrapCompartment.of([])]
+                extensions: [
+                    basicSetup,
+                    language.syntaxHighlighting(language.defaultHighlightStyle, { fallback: true }),
+                    theme,
+                    cmEditableCompartment.of(EditorView.editable.of(false)),
+                    cmLanguageCompartment.of([]),
+                    cmWrapCompartment.of([]),
+                    EditorView.updateListener.of(update => {
+                        if (update.docChanged) editorChanged();
+                    })
+                ]
             }),
             parent: mount
         });
@@ -1571,35 +1586,23 @@ async function setupEditor() {
         };
 
         cmView.dom.addEventListener("keydown", event => {
-            if (handleEditorShortcut(event)) return;
-            if (event.key === "Tab") {
-                event.preventDefault();
-                const start = editor.selectionStart, end = editor.selectionEnd;
-                editor.setRangeText(" ".repeat(editorSettings.tabSize), start, end, "end");
-                editorChanged(); return;
-            }
-            if (event.key === "Enter") {
-                event.preventDefault();
-                const start = editor.selectionStart;
-                const before = editor.value.slice(0, start);
-                const line = before.split("\n").pop();
-                const indent = (line.match(/^\s*/) || [""])[0];
-                const extra = /[\[{(]\s*$/.test(line) ? " ".repeat(editorSettings.tabSize) : "";
-                editor.setRangeText("\n" + indent + extra, start, editor.selectionEnd, "end");
-                editorChanged(); return;
-            }
+            handleEditorShortcut(event);
         });
 
         cmView.dom.addEventListener("keyup", syncEditorScroll);
-        cmView.dom.addEventListener("scroll", syncEditorScroll);
-        cmView.dom.addEventListener("input", editorChanged);
+        cmView.scrollDOM.addEventListener("scroll", syncEditorScroll);
         editor.disabled = true;
         editor.setLanguage(null);
     } catch (error) {
         console.error("Could not load CodeMirror 6:", error);
-        const area = textarea.parentElement;
+        // Keep the original editor usable if a CDN import or CodeMirror setup fails.
+        if (cmView) {
+            try { cmView.destroy(); } catch (_) {}
+            cmView = null;
+        }
+        const area = editorParent;
+        if (area && !textarea.isConnected) area.appendChild(textarea);
         textarea.classList.add("codeEditorFallback");
-        area.appendChild(textarea);
         editor = textarea;
         textarea.addEventListener("input", editorChanged);
         textarea.addEventListener("scroll", syncEditorScroll);
@@ -1615,7 +1618,17 @@ async function setupEditor() {
 // ------------------------------
 
 document.addEventListener("DOMContentLoaded", async () => {
-    await setupEditor();
+    try {
+        await setupEditor();
+    } catch (error) {
+        console.error("Editor initialization failed:", error);
+        const textarea = element("codeEditor");
+        if (textarea) {
+            editor = textarea;
+            textarea.disabled = true;
+            textarea.addEventListener("input", editorChanged);
+        }
+    }
     ensureEditorTools();
     await loadProject();
 });
