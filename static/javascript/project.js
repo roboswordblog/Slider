@@ -17,7 +17,14 @@ let isLoading = true;
 let terminalMode = "terminal";
 let terminalHistory = [];
 let editor = null;
+let highlightLayer = null;
+let highlightCode = null;
+let highlightLibraryReady = false;
 let activeFilesPanelTab = "explorer";
+let openEditorTabs = [];
+let unsavedFiles = new Set();
+let editorSettings = { fontSize: 13, tabSize: 4, wordWrap: false, minimap: false };
+let searchPanel = null;
 
 // ------------------------------
 // DOM HELPERS
@@ -358,8 +365,10 @@ function renderFilesPanel() {
             <div class="panelHeader">
                 <h3>Files</h3>
                 <div class="panelActions">
+                    <button type="button" id="uploadFilesButton" title="Upload text/code files" aria-label="Upload text/code files">↑</button>
                     <button type="button" id="newFileButton" title="New file">＋</button>
                     <button type="button" id="newFolderButton" title="New folder">▱</button>
+                    <input type="file" id="uploadFilesInput" multiple hidden>
                 </div>
             </div>
             <div class="projectFiles">
@@ -390,6 +399,11 @@ function renderFilesPanel() {
     setText("fileProjectName", projectName.toUpperCase());
     element("newFileButton").addEventListener("click", createFile);
     element("newFolderButton").addEventListener("click", createFolder);
+    element("uploadFilesButton").addEventListener("click", () => element("uploadFilesInput").click());
+    element("uploadFilesInput").addEventListener("change", event => {
+        uploadProjectFiles(event.target.files);
+        event.target.value = "";
+    });
     element("explorerTabButton").addEventListener("click", () => switchFilesPanelTab("explorer"));
     element("sourceControlTabButton").addEventListener("click", () => switchFilesPanelTab("source"));
     element("sourceCommitButton").addEventListener("click", commitProject);
@@ -680,54 +694,72 @@ function getFileIconText(path) {
 // EDITOR
 // ------------------------------
 
+function renderEditorTabs() {
+    const tabs = document.querySelector(".editorTabs");
+    if (!tabs) return;
+    tabs.innerHTML = "";
+    openEditorTabs.forEach(path => {
+        const tab = document.createElement("button");
+        tab.type = "button";
+        tab.className = "editorTab" + (path === currentFile ? " active" : "");
+        tab.title = path;
+        const icon = document.createElement("span");
+        icon.className = "fileIcon " + getFileIconClass(path);
+        icon.textContent = getFileIconText(path);
+        const name = document.createElement("span");
+        name.className = "editorTabName";
+        name.textContent = path.split("/").pop();
+        const dirty = document.createElement("span");
+        dirty.className = "editorDirtyDot";
+        dirty.textContent = unsavedFiles.has(path) ? "●" : "";
+        const close = document.createElement("span");
+        close.className = "editorTabClose";
+        close.textContent = "×";
+        close.title = "Close tab";
+        tab.append(icon, name, dirty, close);
+        tab.addEventListener("click", event => {
+            if (event.target === close) { closeEditorTab(path); return; }
+            openFile(path);
+        });
+        tabs.appendChild(tab);
+    });
+}
+
+function closeEditorTab(path) {
+    if (unsavedFiles.has(path)) {
+        const ok = window.confirm(`"${path}" has unsaved changes. Close it anyway?`);
+        if (!ok) return;
+    }
+    openEditorTabs = openEditorTabs.filter(item => item !== path);
+    if (currentFile === path) {
+        const next = openEditorTabs[openEditorTabs.length - 1];
+        if (next) openFile(next); else clearEditor();
+    } else renderEditorTabs();
+}
+
 function clearEditor() {
     currentFile = null;
-
-    if (editor) {
-        editor.value = "";
-        editor.disabled = true;
-    }
-
+    if (editor) { editor.value = ""; editor.disabled = true; updateSyntaxHighlighting(); }
     setText("activeFileName", "No file selected");
     setText("editorBreadcrumb", "No file selected");
-
     const icon = element("activeFileIcon");
-
-    if (icon) {
-        icon.className = "fileIcon defaultIcon";
-        icon.textContent = "F";
-    }
-
-    updateLineNumbers();
-    renderFileTree();
+    if (icon) { icon.className = "fileIcon defaultIcon"; icon.textContent = "F"; }
+    renderEditorTabs(); updateLineNumbers(); renderFileTree();
 }
 
 function openFile(path) {
-    if (!Object.prototype.hasOwnProperty.call(files, path)) {
-        return;
-    }
-
-    if (!editor) return;
-
+    if (!Object.prototype.hasOwnProperty.call(files, path) || !editor) return;
+    if (currentFile && currentFile !== path) files[currentFile] = editor.value;
     currentFile = path;
-
+    if (!openEditorTabs.includes(path)) openEditorTabs.push(path);
     editor.disabled = false;
     editor.value = files[path];
-
+    updateSyntaxHighlighting();
     setText("activeFileName", path);
     setText("editorBreadcrumb", path);
-
     const icon = element("activeFileIcon");
-
-    if (icon) {
-        icon.className = "fileIcon " + getFileIconClass(path);
-        icon.textContent = getFileIconText(path);
-    }
-
-    renderFileTree();
-    updateLineNumbers();
-
-    editor.focus();
+    if (icon) { icon.className = "fileIcon " + getFileIconClass(path); icon.textContent = getFileIconText(path); }
+    renderEditorTabs(); renderFileTree(); updateLineNumbers(); editor.focus();
 }
 
 function editorChanged() {
@@ -738,9 +770,13 @@ function editorChanged() {
 
     files[path] = content;
     modifiedFiles[path] = content;
+    unsavedFiles.add(path);
 
     saveLocalCache();
+    renderEditorTabs();
     updateLineNumbers();
+    updateSyntaxHighlighting();
+    updateMiniMap();
     updateSaveStatus("Unsaved changes");
     updateSourceControlTab();
 
@@ -772,6 +808,11 @@ function syncEditorScroll() {
     if (!lineNumbers || !editor) return;
 
     lineNumbers.scrollTop = editor.scrollTop;
+
+    if (highlightLayer) {
+        highlightLayer.scrollTop = editor.scrollTop;
+        highlightLayer.scrollLeft = editor.scrollLeft;
+    }
 }
 
 // ------------------------------
@@ -792,7 +833,13 @@ async function saveFileToServer(path) {
             content
         });
 
-        updateSaveStatus("Changes synced");
+        if (files[path] !== content) {
+            // A newer edit is already waiting to sync.
+        } else {
+            unsavedFiles.delete(path);
+            renderEditorTabs();
+        }
+        updateSaveStatus(unsavedFiles.size ? "Unsaved changes" : "All changes saved");
 
     } catch (error) {
         console.error("File save failed:", error);
@@ -809,6 +856,84 @@ function saveCurrentFile() {
 
     clearTimeout(saveTimers[currentFile]);
     saveFileToServer(currentFile);
+}
+
+// ------------------------------
+// UPLOAD TEXT / CODE FILES
+// ------------------------------
+
+async function uploadProjectFiles(fileList) {
+    const selectedFiles = Array.from(fileList || []);
+    if (selectedFiles.length === 0) return;
+
+    const preparedFiles = [];
+    const invalidFiles = [];
+
+    for (const file of selectedFiles) {
+        const relativePath = file.webkitRelativePath || file.name;
+        const path = normalizePath(relativePath);
+        if (!path || isFolderMarker(path)) {
+            invalidFiles.push(file.name);
+            continue;
+        }
+
+        try {
+            const content = await file.text();
+            if (content.includes("\u0000")) {
+                invalidFiles.push(file.name);
+                continue;
+            }
+            preparedFiles.push({ path, content });
+        } catch (error) {
+            invalidFiles.push(file.name);
+        }
+    }
+
+    if (preparedFiles.length === 0) {
+        await showNotice("No readable text or code files were selected.", "Nothing to upload");
+        return;
+    }
+
+    const collisions = preparedFiles.filter(file =>
+        Object.prototype.hasOwnProperty.call(files, file.path)
+    );
+    if (collisions.length > 0) {
+        const overwrite = await showConfirm(
+            `${collisions.length} selected ${collisions.length === 1 ? "file already exists" : "files already exist"}. Overwrite them?`,
+            "Replace existing files"
+        );
+        if (!overwrite) return;
+    }
+
+    let uploaded = 0;
+    const failed = [];
+
+    updateSaveStatus("Uploading files...");
+    for (const file of preparedFiles) {
+        try {
+            await apiRequest(API.file, "POST", {
+                project_id: projectId,
+                path: file.path,
+                content: file.content
+            });
+            files[file.path] = file.content;
+            modifiedFiles[file.path] = file.content;
+            uploaded++;
+        } catch (error) {
+            failed.push(`${file.path}: ${error.message}`);
+        }
+    }
+
+    saveLocalCache();
+    renderFileTree();
+    updateSourceControlTab();
+    updateSaveStatus(failed.length ? "Upload finished with errors" : "Files uploaded");
+    addTerminalLine(`Uploaded ${uploaded} ${uploaded === 1 ? "file" : "files"}.`);
+
+    let message = `${uploaded} ${uploaded === 1 ? "file was" : "files were"} uploaded successfully.`;
+    if (invalidFiles.length) message += `\n\nSkipped unreadable or binary files: ${invalidFiles.join(", ")}`;
+    if (failed.length) message += `\n\nUpload errors:\n${failed.join("\n")}`;
+    await showNotice(message, failed.length || invalidFiles.length ? "Upload completed with issues" : "Upload complete");
 }
 
 // ------------------------------
@@ -1195,6 +1320,187 @@ function showProblems() {
 }
 
 // ------------------------------
+// SYNTAX HIGHLIGHTING
+// ------------------------------
+
+function loadSyntaxHighlighter() {
+    if (window.hljs) {
+        highlightLibraryReady = true;
+        updateSyntaxHighlighting();
+        return;
+    }
+
+    if (document.getElementById("sliderHighlightScript")) return;
+
+    const theme = document.createElement("link");
+    theme.rel = "stylesheet";
+    theme.href = "https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/github-dark.min.css";
+    theme.id = "sliderHighlightTheme";
+    document.head.appendChild(theme);
+
+    const script = document.createElement("script");
+    script.id = "sliderHighlightScript";
+    script.src = "https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/highlight.min.js";
+    script.onload = () => {
+        highlightLibraryReady = true;
+        updateSyntaxHighlighting();
+    };
+    script.onerror = () => console.warn("Slider syntax highlighting library could not be loaded.");
+    document.head.appendChild(script);
+}
+
+function getHighlightLanguage(path) {
+    const extension = (path || "").split(".").pop().toLowerCase();
+    const languages = {
+        py: "python", js: "javascript", mjs: "javascript", cjs: "javascript",
+        html: "xml", htm: "xml", xml: "xml", svg: "xml",
+        css: "css", scss: "scss", json: "json", java: "java",
+        c: "c", h: "c", cpp: "cpp", cc: "cpp", hpp: "cpp",
+        cs: "csharp", sql: "sql", sh: "bash", bash: "bash",
+        md: "markdown", yml: "yaml", yaml: "yaml", toml: "ini"
+    };
+    return languages[extension] || "plaintext";
+}
+
+function updateSyntaxHighlighting() {
+    if (!highlightCode || !editor) return;
+
+    const content = editor.value || "";
+    highlightCode.className = "language-" + getHighlightLanguage(currentFile);
+    highlightCode.textContent = content.endsWith("\n") ? content + " " : content;
+
+    if (highlightLibraryReady && window.hljs) {
+        highlightCode.removeAttribute("data-highlighted");
+        if (getHighlightLanguage(currentFile) !== "plaintext") {
+            window.hljs.highlightElement(highlightCode);
+        }
+    }
+
+    syncEditorScroll();
+}
+
+// ------------------------------
+// EDITOR TOOLS
+// ------------------------------
+function ensureEditorTools() {
+    const toolbar = document.querySelector(".editorToolbar");
+    if (!toolbar || element("editorTools")) return;
+    const tools = document.createElement("div");
+    tools.id = "editorTools";
+    tools.className = "editorTools";
+    tools.innerHTML = `<button type="button" id="findButton" title="Find (Ctrl/Cmd+F)">Find</button><button type="button" id="replaceButton" title="Replace (Ctrl/Cmd+H)">Replace</button><button type="button" id="gotoButton" title="Go to line (Ctrl/Cmd+G)">Go to line</button><button type="button" id="settingsButton" title="Editor settings">⚙</button>`;
+    toolbar.insertBefore(tools, toolbar.querySelector(".editorActions"));
+    element("findButton").addEventListener("click", () => showSearchPanel(false));
+    element("replaceButton").addEventListener("click", () => showSearchPanel(true));
+    element("gotoButton").addEventListener("click", goToLine);
+    element("settingsButton").addEventListener("click", showEditorSettings);
+}
+
+function showSearchPanel(replace = false) {
+    if (!editor || !currentFile) return;
+    if (searchPanel) searchPanel.remove();
+    const panel = document.createElement("div");
+    panel.className = "editorSearchPanel";
+    panel.innerHTML = `<input id="editorFindInput" placeholder="Find" aria-label="Find"><input id="editorReplaceInput" placeholder="Replace with" aria-label="Replace with" ${replace ? "" : "hidden"}><button id="editorFindNext">Next</button><button id="editorReplaceOne" ${replace ? "" : "hidden"}>Replace</button><button id="editorReplaceAll" ${replace ? "" : "hidden"}>All</button><button id="editorSearchClose" aria-label="Close">×</button>`;
+    document.querySelector("#ide").appendChild(panel);
+    searchPanel = panel;
+    const find = element("editorFindInput");
+    const selectNext = () => {
+        const term = find.value;
+        if (!term) return;
+        const from = editor.selectionEnd;
+        let index = editor.value.toLowerCase().indexOf(term.toLowerCase(), from);
+        if (index < 0) index = editor.value.toLowerCase().indexOf(term.toLowerCase());
+        if (index >= 0) { editor.focus(); editor.setSelectionRange(index, index + term.length); }
+    };
+    element("editorFindNext").onclick = selectNext;
+    element("editorReplaceOne").onclick = () => {
+        if (editor.selectionStart !== editor.selectionEnd && find.value) {
+            editor.setRangeText(element("editorReplaceInput").value, editor.selectionStart, editor.selectionEnd, "end");
+            editorChanged(); selectNext();
+        }
+    };
+    element("editorReplaceAll").onclick = () => {
+        if (!find.value) return;
+        const escaped = find.value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        editor.value = editor.value.replace(new RegExp(escaped, "gi"), () => element("editorReplaceInput").value);
+        editorChanged();
+    };
+    element("editorSearchClose").onclick = () => { panel.remove(); searchPanel = null; editor.focus(); };
+    find.addEventListener("keydown", e => { if (e.key === "Enter") selectNext(); if (e.key === "Escape") element("editorSearchClose").click(); });
+    find.focus();
+}
+
+function goToLine() {
+    if (!editor || !currentFile) return;
+    const raw = window.prompt("Go to line number:", "1");
+    if (raw === null) return;
+    const line = Math.max(1, Math.min(editor.value.split("\n").length, Number.parseInt(raw, 10) || 1));
+    const position = editor.value.split("\n").slice(0, line - 1).reduce((n, part) => n + part.length + 1, 0);
+    editor.focus(); editor.setSelectionRange(position, position);
+    const lineHeight = Number.parseFloat(getComputedStyle(editor).lineHeight) || 22;
+    editor.scrollTop = (line - 1) * lineHeight;
+    syncEditorScroll();
+}
+
+function updateMiniMap() {
+    const area = document.querySelector(".editorArea");
+    if (!area) return;
+    let map = element("editorMiniMap");
+    if (!editorSettings.minimap) { if (map) map.remove(); return; }
+    if (!map) { map = document.createElement("pre"); map.id = "editorMiniMap"; map.className = "editorMiniMap"; area.appendChild(map); }
+    map.textContent = (editor?.value || "").split("\n").map(line => line.slice(0, 90)).join("\n");
+}
+
+function showEditorSettings() {
+    const panel = document.createElement("div");
+    panel.className = "sliderDialogOverlay";
+    panel.innerHTML = `<div class="sliderDialog editorSettingsDialog"><h2>Editor settings</h2><label>Font size <input id="settingFontSize" type="number" min="10" max="28" value="${editorSettings.fontSize}"></label><label>Tab size <input id="settingTabSize" type="number" min="2" max="8" value="${editorSettings.tabSize}"></label><label class="settingCheck"><input id="settingWordWrap" type="checkbox" ${editorSettings.wordWrap ? "checked" : ""}> Word wrap</label><label class="settingCheck"><input id="settingMinimap" type="checkbox" ${editorSettings.minimap ? "checked" : ""}> Minimap (preview)</label><div class="sliderDialogActions"><button class="sliderDialogCancel">Cancel</button><button class="sliderDialogConfirm">Apply</button></div></div>`;
+    document.body.appendChild(panel);
+    panel.querySelector(".sliderDialogCancel").onclick = () => panel.remove();
+    panel.querySelector(".sliderDialogConfirm").onclick = () => {
+        editorSettings.fontSize = Math.max(10, Math.min(28, Number(element("settingFontSize").value) || 13));
+        editorSettings.tabSize = Math.max(2, Math.min(8, Number(element("settingTabSize").value) || 4));
+        editorSettings.wordWrap = element("settingWordWrap").checked;
+        editorSettings.minimap = element("settingMinimap").checked;
+        updateMiniMap();
+        editor.style.fontSize = editorSettings.fontSize + "px";
+        editor.style.lineHeight = (editorSettings.fontSize * 1.69) + "px";
+        editor.style.tabSize = editorSettings.tabSize;
+        editor.style.whiteSpace = editorSettings.wordWrap ? "pre-wrap" : "pre";
+        if (highlightLayer) { highlightLayer.style.fontSize = editorSettings.fontSize + "px"; highlightLayer.style.lineHeight = (editorSettings.fontSize * 1.69) + "px"; highlightLayer.style.tabSize = editorSettings.tabSize; highlightLayer.style.whiteSpace = editorSettings.wordWrap ? "pre-wrap" : "pre"; }
+        updateLineNumbers(); panel.remove();
+    };
+}
+
+function handleEditorShortcut(event) {
+    const mod = event.ctrlKey || event.metaKey;
+    if (!mod) return false;
+    const key = event.key.toLowerCase();
+    if (key === "s") { event.preventDefault(); saveCurrentFile(); return true; }
+    if (key === "f" || key === "h") { event.preventDefault(); showSearchPanel(key === "h"); return true; }
+    if (key === "g") { event.preventDefault(); goToLine(); return true; }
+    if (key === "d") {
+        event.preventDefault();
+        const start = editor.selectionStart, end = editor.selectionEnd;
+        const lineStart = editor.value.lastIndexOf("\n", start - 1) + 1;
+        const lineEndIndex = editor.value.indexOf("\n", end);
+        const lineEnd = lineEndIndex < 0 ? editor.value.length : lineEndIndex;
+        const block = editor.value.slice(lineStart, lineEnd);
+        editor.setRangeText("\n" + block, lineStart, lineEnd, "select");
+        editor.setSelectionRange(lineStart + block.length + 1, lineStart + block.length + 1 + (end - start));
+        editorChanged(); return true;
+    }
+    if (key === "/") {
+        event.preventDefault();
+        const lineStart = editor.value.lastIndexOf("\n", editor.selectionStart - 1) + 1;
+        const prefix = getHighlightLanguage(currentFile) === "python" || getHighlightLanguage(currentFile) === "bash" ? "# " : "// ";
+        editor.setRangeText(prefix, lineStart, lineStart, "end"); editorChanged(); return true;
+    }
+    return false;
+}
+
+// ------------------------------
 // EDITOR EVENTS
 // ------------------------------
 
@@ -1206,28 +1512,45 @@ function setupEditor() {
         return;
     }
 
+    const area = editor.parentElement;
+    highlightLayer = document.createElement("pre");
+    highlightLayer.className = "codeHighlightLayer";
+    highlightLayer.setAttribute("aria-hidden", "true");
+    highlightCode = document.createElement("code");
+    highlightLayer.appendChild(highlightCode);
+    area.insertBefore(highlightLayer, editor);
+
+    loadSyntaxHighlighter();
+    updateSyntaxHighlighting();
+
     editor.addEventListener("input", editorChanged);
 
     editor.addEventListener("scroll", syncEditorScroll);
 
     editor.addEventListener("keydown", event => {
+        if (handleEditorShortcut(event)) return;
         if (event.key === "Tab") {
             event.preventDefault();
-
-            const start = editor.selectionStart;
-            const end = editor.selectionEnd;
-
-            editor.setRangeText("    ", start, end, "end");
-
-            editorChanged();
+            const start = editor.selectionStart, end = editor.selectionEnd;
+            editor.setRangeText(" ".repeat(editorSettings.tabSize), start, end, "end");
+            editorChanged(); return;
         }
-
-        if (
-            (event.metaKey || event.ctrlKey) &&
-            event.key.toLowerCase() === "s"
-        ) {
+        if (event.key === "Enter") {
             event.preventDefault();
-            saveCurrentFile();
+            const start = editor.selectionStart;
+            const before = editor.value.slice(0, start);
+            const line = before.split("\n").pop();
+            const indent = (line.match(/^\s*/) || [""])[0];
+            const extra = /[\[{(]\s*$/.test(line) ? " ".repeat(editorSettings.tabSize) : "";
+            editor.setRangeText("\n" + indent + extra, start, editor.selectionEnd, "end");
+            editorChanged(); return;
+        }
+        if (["(", "[", "{"].includes(event.key)) {
+            const pairs = { "(": ")", "[": "]", "{": "}" };
+            event.preventDefault();
+            editor.setRangeText(event.key + pairs[event.key], editor.selectionStart, editor.selectionEnd, "end");
+            editor.selectionStart = editor.selectionEnd - 1;
+            editorChanged();
         }
     });
 }
@@ -1238,6 +1561,7 @@ function setupEditor() {
 
 document.addEventListener("DOMContentLoaded", () => {
     setupEditor();
+    ensureEditorTools();
 
     loadProject();
 });
