@@ -25,6 +25,11 @@ let openEditorTabs = [];
 let unsavedFiles = new Set();
 let editorSettings = { fontSize: 13, tabSize: 4, wordWrap: false, minimap: false };
 let searchPanel = null;
+let cmView = null;
+let cmModules = null;
+let cmEditableCompartment = null;
+let cmLanguageCompartment = null;
+let cmWrapCompartment = null;
 
 // ------------------------------
 // DOM HELPERS
@@ -754,6 +759,7 @@ function openFile(path) {
     if (!openEditorTabs.includes(path)) openEditorTabs.push(path);
     editor.disabled = false;
     editor.value = files[path];
+    if (editor.setLanguage) editor.setLanguage(path);
     updateSyntaxHighlighting();
     setText("activeFileName", path);
     setText("editorBreadcrumb", path);
@@ -803,16 +809,7 @@ function updateLineNumbers() {
 }
 
 function syncEditorScroll() {
-    const lineNumbers = element("lineNumbers");
-
-    if (!lineNumbers || !editor) return;
-
-    lineNumbers.scrollTop = editor.scrollTop;
-
-    if (highlightLayer) {
-        highlightLayer.scrollTop = editor.scrollTop;
-        highlightLayer.scrollLeft = editor.scrollLeft;
-    }
+    // CodeMirror owns its scroll container and line-number gutter.
 }
 
 // ------------------------------
@@ -1324,29 +1321,7 @@ function showProblems() {
 // ------------------------------
 
 function loadSyntaxHighlighter() {
-    if (window.hljs) {
-        highlightLibraryReady = true;
-        updateSyntaxHighlighting();
-        return;
-    }
-
-    if (document.getElementById("sliderHighlightScript")) return;
-
-    const theme = document.createElement("link");
-    theme.rel = "stylesheet";
-    theme.href = "https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/github-dark.min.css";
-    theme.id = "sliderHighlightTheme";
-    document.head.appendChild(theme);
-
-    const script = document.createElement("script");
-    script.id = "sliderHighlightScript";
-    script.src = "https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/highlight.min.js";
-    script.onload = () => {
-        highlightLibraryReady = true;
-        updateSyntaxHighlighting();
-    };
-    script.onerror = () => console.warn("Slider syntax highlighting library could not be loaded.");
-    document.head.appendChild(script);
+    // CodeMirror 6 provides native syntax highlighting.
 }
 
 function getHighlightLanguage(path) {
@@ -1363,20 +1338,7 @@ function getHighlightLanguage(path) {
 }
 
 function updateSyntaxHighlighting() {
-    if (!highlightCode || !editor) return;
-
-    const content = editor.value || "";
-    highlightCode.className = "language-" + getHighlightLanguage(currentFile);
-    highlightCode.textContent = content.endsWith("\n") ? content + " " : content;
-
-    if (highlightLibraryReady && window.hljs) {
-        highlightCode.removeAttribute("data-highlighted");
-        if (getHighlightLanguage(currentFile) !== "plaintext") {
-            window.hljs.highlightElement(highlightCode);
-        }
-    }
-
-    syncEditorScroll();
+    // CodeMirror 6 renders syntax highlighting and caret in the same editor surface.
 }
 
 // ------------------------------
@@ -1438,7 +1400,7 @@ function goToLine() {
     const line = Math.max(1, Math.min(editor.value.split("\n").length, Number.parseInt(raw, 10) || 1));
     const position = editor.value.split("\n").slice(0, line - 1).reduce((n, part) => n + part.length + 1, 0);
     editor.focus(); editor.setSelectionRange(position, position);
-    const lineHeight = Number.parseFloat(getComputedStyle(editor).lineHeight) || 22;
+    const lineHeight = editor.style ? Number.parseFloat(editor.style.lineHeight) || editorSettings.fontSize * 1.69 : 22;
     editor.scrollTop = (line - 1) * lineHeight;
     syncEditorScroll();
 }
@@ -1467,8 +1429,8 @@ function showEditorSettings() {
         editor.style.fontSize = editorSettings.fontSize + "px";
         editor.style.lineHeight = (editorSettings.fontSize * 1.69) + "px";
         editor.style.tabSize = editorSettings.tabSize;
-        editor.style.whiteSpace = editorSettings.wordWrap ? "pre-wrap" : "pre";
-        if (highlightLayer) { highlightLayer.style.fontSize = editorSettings.fontSize + "px"; highlightLayer.style.lineHeight = (editorSettings.fontSize * 1.69) + "px"; highlightLayer.style.tabSize = editorSettings.tabSize; highlightLayer.style.whiteSpace = editorSettings.wordWrap ? "pre-wrap" : "pre"; }
+        editor.style.fontSize = editorSettings.fontSize + "px";
+        if (cmView) { cmView.dom.style.fontSize = editorSettings.fontSize + "px"; cmView.dispatch({ effects: cmWrapCompartment.reconfigure(editorSettings.wordWrap ? core.EditorView.lineWrapping : []) }); cmView.requestMeasure(); }
         updateLineNumbers(); panel.remove();
     };
 }
@@ -1504,65 +1466,157 @@ function handleEditorShortcut(event) {
 // EDITOR EVENTS
 // ------------------------------
 
-function setupEditor() {
-    editor = element("codeEditor");
-
-    if (!editor) {
+async function setupEditor() {
+    const textarea = element("codeEditor");
+    if (!textarea) {
         console.error("Missing #codeEditor element.");
         return;
     }
 
-    const area = editor.parentElement;
-    highlightLayer = document.createElement("pre");
-    highlightLayer.className = "codeHighlightLayer";
-    highlightLayer.setAttribute("aria-hidden", "true");
-    highlightCode = document.createElement("code");
-    highlightLayer.appendChild(highlightCode);
-    area.insertBefore(highlightLayer, editor);
+    try {
+        const [core, python, javascript, html, css, json, java, cpp, sql, markdown] = await Promise.all([
+            import("https://esm.sh/codemirror@6.0.1"),
+            import("https://esm.sh/@codemirror/lang-python@6.2.1"),
+            import("https://esm.sh/@codemirror/lang-javascript@6.2.2"),
+            import("https://esm.sh/@codemirror/lang-html@6.4.9"),
+            import("https://esm.sh/@codemirror/lang-css@6.3.1"),
+            import("https://esm.sh/@codemirror/lang-json@6.0.1"),
+            import("https://esm.sh/@codemirror/lang-java@6.0.1"),
+            import("https://esm.sh/@codemirror/lang-cpp@6.0.2"),
+            import("https://esm.sh/@codemirror/lang-sql@6.8.0"),
+            import("https://esm.sh/@codemirror/lang-markdown@6.3.2")
+        ]);
+        cmModules = { core, python, javascript, html, css, json, java, cpp, sql, markdown };
 
-    loadSyntaxHighlighter();
-    updateSyntaxHighlighting();
+        const area = textarea.parentElement;
+        const lineNumbers = element("lineNumbers");
+        if (lineNumbers) lineNumbers.remove();
+        textarea.remove();
 
-    editor.addEventListener("input", editorChanged);
+        const mount = document.createElement("div");
+        mount.id = "codeEditorMount";
+        mount.className = "codeEditorMount";
+        area.appendChild(mount);
 
-    editor.addEventListener("scroll", syncEditorScroll);
+        const { EditorState, EditorView, basicSetup } = core;
+        cmEditableCompartment = new core.Compartment();
+        cmLanguageCompartment = new core.Compartment();
+        cmWrapCompartment = new core.Compartment();
+        const theme = EditorView.theme({
+            "&": { height: "100%", backgroundColor: "transparent", color: "#e5e5eb", fontSize: editorSettings.fontSize + "px" },
+            ".cm-scroller": { overflow: "auto", fontFamily: '"SFMono-Regular", Consolas, monospace', lineHeight: "1.69", tabSize: String(editorSettings.tabSize) },
+            ".cm-content": { padding: "0 15px 20px 0", caretColor: "#f5f5f5", minHeight: "100%" },
+            ".cm-line": { padding: "0" },
+            ".cm-gutters": { backgroundColor: "#111115", color: "#555560", border: "none" },
+            ".cm-activeLine": { backgroundColor: "rgba(255,255,255,.035)" },
+            ".cm-activeLineGutter": { backgroundColor: "rgba(255,255,255,.045)", color: "#b7b7c1" },
+            ".cm-selectionBackground, ::selection": { backgroundColor: "rgba(240,120,50,.32) !important" },
+            ".cm-cursor": { borderLeftColor: "#f5f5f5", borderLeftWidth: "2px" },
+            ".cm-matchingBracket": { backgroundColor: "rgba(240,120,50,.28)", outline: "1px solid #f07832" },
+            ".cm-tooltip": { backgroundColor: "#202026", border: "1px solid #38383f", color: "#f5f5f5" }
+        }, { dark: true });
 
-    editor.addEventListener("keydown", event => {
-        if (handleEditorShortcut(event)) return;
-        if (event.key === "Tab") {
-            event.preventDefault();
-            const start = editor.selectionStart, end = editor.selectionEnd;
-            editor.setRangeText(" ".repeat(editorSettings.tabSize), start, end, "end");
-            editorChanged(); return;
-        }
-        if (event.key === "Enter") {
-            event.preventDefault();
-            const start = editor.selectionStart;
-            const before = editor.value.slice(0, start);
-            const line = before.split("\n").pop();
-            const indent = (line.match(/^\s*/) || [""])[0];
-            const extra = /[\[{(]\s*$/.test(line) ? " ".repeat(editorSettings.tabSize) : "";
-            editor.setRangeText("\n" + indent + extra, start, editor.selectionEnd, "end");
-            editorChanged(); return;
-        }
-        if (["(", "[", "{"].includes(event.key)) {
-            const pairs = { "(": ")", "[": "]", "{": "}" };
-            event.preventDefault();
-            editor.setRangeText(event.key + pairs[event.key], editor.selectionStart, editor.selectionEnd, "end");
-            editor.selectionStart = editor.selectionEnd - 1;
-            editorChanged();
-        }
-    });
+        cmView = new EditorView({
+            state: EditorState.create({
+                doc: "",
+                extensions: [basicSetup, theme, cmEditableCompartment.of(EditorView.editable.of(false)), cmLanguageCompartment.of([]), cmWrapCompartment.of([])]
+            }),
+            parent: mount
+        });
+
+        const languageForPath = path => {
+            const ext = (path || "").split(".").pop().toLowerCase();
+            if (ext === "py") return python.python();
+            if (["js", "mjs", "cjs"].includes(ext)) return javascript.javascript();
+            if (["html", "htm", "xml", "svg"].includes(ext)) return html.html();
+            if (["css", "scss"].includes(ext)) return css.css();
+            if (ext === "json") return json.json();
+            if (ext === "java") return java.java();
+            if (["c", "h", "cpp", "cc", "hpp"].includes(ext)) return cpp.cpp();
+            if (ext === "sql") return sql.sql();
+            if (ext === "md") return markdown.markdown();
+            return [];
+        };
+
+        const setDocument = content => cmView.dispatch({
+            changes: { from: 0, to: cmView.state.doc.length, insert: String(content ?? "") }
+        });
+        const setSelection = (start, end = start) => cmView.dispatch({
+            selection: { anchor: Math.max(0, Math.min(start, cmView.state.doc.length)), head: Math.max(0, Math.min(end, cmView.state.doc.length)) }
+        });
+
+        // Compatibility adapter keeps the existing Slider save/search/shortcut code working.
+        editor = {
+            get value() { return cmView.state.doc.toString(); },
+            set value(value) { setDocument(value); },
+            get disabled() { return !cmView.state.facet(EditorView.editable); },
+            set disabled(value) { cmView.dispatch({ effects: cmEditableCompartment.reconfigure(EditorView.editable.of(!value)) }); },
+            get selectionStart() { return cmView.state.selection.main.from; },
+            set selectionStart(value) { setSelection(value, cmView.state.selection.main.to); },
+            get selectionEnd() { return cmView.state.selection.main.to; },
+            set selectionEnd(value) { setSelection(cmView.state.selection.main.from, value); },
+            get scrollTop() { return cmView.scrollDOM.scrollTop; },
+            set scrollTop(value) { cmView.scrollDOM.scrollTop = value; },
+            get scrollLeft() { return cmView.scrollDOM.scrollLeft; },
+            set scrollLeft(value) { cmView.scrollDOM.scrollLeft = value; },
+            get style() { return cmView.dom.style; },
+            focus() { cmView.focus(); },
+            addEventListener(type, callback) { cmView.dom.addEventListener(type, callback); },
+            setSelectionRange(start, end) { setSelection(start, end); },
+            setRangeText(text, start, end, mode = "end") {
+                const insert = String(text);
+                cmView.dispatch({ changes: { from: start, to: end, insert }, selection: mode === "select" ? { anchor: start, head: start + insert.length } : { anchor: start + insert.length } });
+            },
+            setLanguage(path) { cmView.dispatch({ effects: cmLanguageCompartment.reconfigure(languageForPath(path)) }); }
+        };
+
+        cmView.dom.addEventListener("keydown", event => {
+            if (handleEditorShortcut(event)) return;
+            if (event.key === "Tab") {
+                event.preventDefault();
+                const start = editor.selectionStart, end = editor.selectionEnd;
+                editor.setRangeText(" ".repeat(editorSettings.tabSize), start, end, "end");
+                editorChanged(); return;
+            }
+            if (event.key === "Enter") {
+                event.preventDefault();
+                const start = editor.selectionStart;
+                const before = editor.value.slice(0, start);
+                const line = before.split("\n").pop();
+                const indent = (line.match(/^\s*/) || [""])[0];
+                const extra = /[\[{(]\s*$/.test(line) ? " ".repeat(editorSettings.tabSize) : "";
+                editor.setRangeText("\n" + indent + extra, start, editor.selectionEnd, "end");
+                editorChanged(); return;
+            }
+        });
+
+        cmView.dom.addEventListener("keyup", syncEditorScroll);
+        cmView.dom.addEventListener("scroll", syncEditorScroll);
+        cmView.dom.addEventListener("input", editorChanged);
+        editor.disabled = true;
+        editor.setLanguage(null);
+    } catch (error) {
+        console.error("Could not load CodeMirror 6:", error);
+        const area = textarea.parentElement;
+        textarea.classList.add("codeEditorFallback");
+        area.appendChild(textarea);
+        editor = textarea;
+        textarea.addEventListener("input", editorChanged);
+        textarea.addEventListener("scroll", syncEditorScroll);
+        textarea.addEventListener("keydown", event => {
+            if (handleEditorShortcut(event)) return;
+        });
+        showNotice("CodeMirror 6 could not load. Check your internet connection and reload Slider.", "Editor unavailable");
+    }
 }
 
 // ------------------------------
 // INITIALIZATION
 // ------------------------------
 
-document.addEventListener("DOMContentLoaded", () => {
-    setupEditor();
+document.addEventListener("DOMContentLoaded", async () => {
+    await setupEditor();
     ensureEditorTools();
-
-    loadProject();
+    await loadProject();
 });
 
