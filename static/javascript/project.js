@@ -17,6 +17,7 @@ let isLoading = true;
 let terminalMode = "terminal";
 let terminalHistory = [];
 let editor = null;
+let activeFilesPanelTab = "explorer";
 
 // ------------------------------
 // DOM HELPERS
@@ -349,22 +350,88 @@ function renderFilesPanel() {
 
     filesBar.style.display = "block";
     filesBar.innerHTML = `
-        <div class="panelHeader">
-            <h3>Explorer</h3>
-            <div class="panelActions">
-                <button type="button" id="newFileButton" title="New file">＋</button>
-                <button type="button" id="newFolderButton" title="New folder">▱</button>
+        <div class="filesPanelTabs">
+            <button type="button" class="filesPanelTab" id="explorerTabButton">Explorer</button>
+            <button type="button" class="filesPanelTab" id="sourceControlTabButton">Source Control</button>
+        </div>
+        <div id="explorerPanel" class="filesPanelView">
+            <div class="panelHeader">
+                <h3>Files</h3>
+                <div class="panelActions">
+                    <button type="button" id="newFileButton" title="New file">＋</button>
+                    <button type="button" id="newFolderButton" title="New folder">▱</button>
+                </div>
+            </div>
+            <div class="projectFiles">
+                <div class="fileProjectName" id="fileProjectName"></div>
+                <div id="fileTree"></div>
             </div>
         </div>
-        <div class="projectFiles">
-            <div class="fileProjectName" id="fileProjectName"></div>
-            <div id="fileTree"></div>
+        <div id="sourceControlPanel" class="filesPanelView" hidden>
+            <div class="sourceControlContent">
+                <div class="sourceControlHeading">
+                    <span class="sourceControlIcon">↗</span>
+                    <div>
+                        <h3>Source Control</h3>
+                        <p>Save a snapshot of your current changes.</p>
+                    </div>
+                </div>
+                <label class="commitMessageLabel" for="commitMessageInput">Commit message</label>
+                <textarea id="commitMessageInput" class="commitMessageInput" rows="4" placeholder="Describe what you changed..."></textarea>
+                <div class="sourceControlChangeCount" id="sourceControlChangeCount"></div>
+                <button type="button" class="commitButton" id="sourceCommitButton">
+                    <span>Commit</span>
+                    <span aria-hidden="true">→</span>
+                </button>
+            </div>
         </div>
     `;
+
     setText("fileProjectName", projectName.toUpperCase());
     element("newFileButton").addEventListener("click", createFile);
     element("newFolderButton").addEventListener("click", createFolder);
+    element("explorerTabButton").addEventListener("click", () => switchFilesPanelTab("explorer"));
+    element("sourceControlTabButton").addEventListener("click", () => switchFilesPanelTab("source"));
+    element("sourceCommitButton").addEventListener("click", commitProject);
     renderFileTree();
+    switchFilesPanelTab(activeFilesPanelTab);
+}
+
+function switchFilesPanelTab(tab) {
+    activeFilesPanelTab = tab === "source" ? "source" : "explorer";
+    const explorerPanel = element("explorerPanel");
+    const sourcePanel = element("sourceControlPanel");
+    const explorerButton = element("explorerTabButton");
+    const sourceButton = element("sourceControlTabButton");
+    if (!explorerPanel || !sourcePanel || !explorerButton || !sourceButton) return;
+
+    explorerPanel.hidden = activeFilesPanelTab !== "explorer";
+    sourcePanel.hidden = activeFilesPanelTab !== "source";
+    explorerButton.classList.toggle("active", activeFilesPanelTab === "explorer");
+    sourceButton.classList.toggle("active", activeFilesPanelTab === "source");
+
+    if (activeFilesPanelTab === "source") renderSourceControlPanel();
+}
+
+function renderSourceControlPanel() {
+    const messageInput = element("commitMessageInput");
+    const count = element("sourceControlChangeCount");
+    const commitButton = element("sourceCommitButton");
+    const changedCount = Object.keys(modifiedFiles).length;
+
+    if (count) {
+        count.textContent = changedCount === 0
+            ? "No pending changes"
+            : `${changedCount} ${changedCount === 1 ? "file" : "files"} changed and ready to commit`;
+    }
+    if (commitButton) commitButton.disabled = changedCount === 0;
+    if (messageInput && !messageInput.value && changedCount > 0) {
+        messageInput.placeholder = "Describe what you changed...";
+    }
+}
+
+function updateSourceControlTab() {
+    if (activeFilesPanelTab === "source") renderSourceControlPanel();
 }
 
 function renderFileTree() {
@@ -675,6 +742,7 @@ function editorChanged() {
     saveLocalCache();
     updateLineNumbers();
     updateSaveStatus("Unsaved changes");
+    updateSourceControlTab();
 
     clearTimeout(saveTimers[path]);
 
@@ -845,33 +913,40 @@ async function deleteFolder(folderPath) {
 async function commitProject() {
     const paths = Object.keys(modifiedFiles);
     if (paths.length === 0) {
+        renderSourceControlPanel();
         await showNotice("There are no changes to commit.");
         return;
     }
-    const message = await showPrompt("Enter a message describing your changes.", "Commit changes", "Update project");
-    if (message === null) return;
-    if (!message.trim()) {
-        await showNotice("A commit message is required.");
+
+    const messageInput = element("commitMessageInput");
+    const message = messageInput ? messageInput.value.trim() : "";
+    if (!message) {
+        if (messageInput) messageInput.focus();
+        await showNotice("Enter a commit message before committing.", "Commit message required");
         return;
     }
-    const commitButton = document.querySelector(".commitButton");
+
+    const commitButton = element("sourceCommitButton");
     if (commitButton) {
         commitButton.disabled = true;
         commitButton.textContent = "Committing...";
     }
+
     try {
         Object.values(saveTimers).forEach(clearTimeout);
         saveTimers = {};
         const result = await apiRequest(API.commit, "POST", {
             project_id: projectId,
-            message: message.trim(),
+            message,
             files: modifiedFiles
         });
         modifiedFiles = {};
         saveLocalCache();
         updateSaveStatus("All changes committed");
-        addTerminalLine("Commit successful: " + message.trim());
+        addTerminalLine("Commit successful: " + message);
         if (result.commit_id) addTerminalLine("Commit ID: " + result.commit_id);
+        if (messageInput) messageInput.value = "";
+        renderSourceControlPanel();
         await showNotice("Project committed successfully.");
     } catch (error) {
         console.error("Commit failed:", error);
@@ -879,9 +954,9 @@ async function commitProject() {
         await showNotice("Could not commit project: " + error.message, "Commit failed");
     } finally {
         if (commitButton) {
-            commitButton.disabled = false;
-            commitButton.textContent = "Commit";
+            commitButton.innerHTML = '<span>Commit</span><span aria-hidden="true">→</span>';
         }
+        renderSourceControlPanel();
     }
 }
 

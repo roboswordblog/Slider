@@ -791,3 +791,43 @@ body {
 .explorerContextMenu button.contextDanger { color: #ff7777; }
 .explorerContextMenu button.contextDanger:hover { background: #382326; }
 .explorerContextDivider { height: 1px; margin: 5px 4px; background: #34343d; }
+
+
+/* Explorer and Source Control tabs */
+.filesPanelTabs {
+    display: flex;
+    align-items: stretch;
+    gap: 3px;
+    padding: 7px 8px 0;
+    border-bottom: 1px solid #29292f;
+    background: #151519;
+}
+.filesPanelTab {
+    position: relative;
+    padding: 10px 11px 11px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    color: #858590;
+    font: inherit;
+    font-size: 11px;
+    font-weight: 650;
+    cursor: pointer;
+    transition: color 150ms ease, border-color 150ms ease;
+}
+.filesPanelTab:hover { color: #e8e8ed; }
+.filesPanelTab.active { color: #f5f5f5; border-bottom-color: #f07832; }
+.filesPanelView[hidden] { display: none !important; }
+.sourceControlContent { padding: 17px 13px; }
+.sourceControlHeading { display: flex; align-items: flex-start; gap: 11px; margin-bottom: 23px; }
+.sourceControlIcon { display: grid; place-items: center; flex: 0 0 30px; height: 30px; border: 1px solid #3a302a; border-radius: 8px; background: #28201b; color: #f07832; font-size: 17px; }
+.sourceControlHeading h3 { margin: 1px 0 5px; color: #f1f1f4; font-size: 13px; }
+.sourceControlHeading p { margin: 0; color: #858590; font-size: 10px; line-height: 1.5; }
+.commitMessageLabel { display: block; margin-bottom: 8px; color: #c9c9d1; font-size: 11px; font-weight: 650; }
+.commitMessageInput { display: block; width: 100%; min-height: 92px; resize: vertical; padding: 10px 11px; border: 1px solid #383840; border-radius: 7px; outline: none; background: #101014; color: #f2f2f5; font: inherit; font-size: 11px; line-height: 1.5; box-sizing: border-box; transition: border-color 150ms ease, box-shadow 150ms ease; }
+.commitMessageInput::placeholder { color: #62626d; }
+.commitMessageInput:focus { border-color: #f07832; box-shadow: 0 0 0 3px rgba(240, 120, 50, 0.1); }
+.sourceControlChangeCount { min-height: 27px; padding-top: 10px; color: #858590; font-size: 10px; }
+.commitButton { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; margin-top: 12px; padding: 10px 13px; border: 1px solid #f07832; border-radius: 7px; background: #f07832; color: #fff; font: inherit; font-size: 11px; font-weight: 700; cursor: pointer; transition: background 150ms ease, transform 150ms ease, opacity 150ms ease; }
+.commitButton:hover:not(:disabled) { background: #ff8b45; transform: translateY(-1px); }
+.commitButton:disabled { border-color: #393940; background: #29292f; color: #777782; cursor: not-allowed; opacity: 0.8; }
